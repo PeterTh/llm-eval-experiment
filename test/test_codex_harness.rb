@@ -23,6 +23,19 @@ class CodexHarnessTest < Minitest::Test
     assert_includes @profiles, "gpt-6.1-terra-ultra"
   end
 
+  def test_gpt62_medium_profiles_keep_single_agent_restrictions
+    source = File.read(File.expand_path("../experiment.rb", __dir__))
+    %w[astra sol].each do |family|
+      profile = "gpt-6.2-#{family}-medium"
+      assert_includes @profiles, profile
+      assert_includes source, %Q{"#{profile}" => "gpt-6.2-#{family}"}
+      assert_equal Shellwords.split(@base), CodexHarness.flags(@base, profile: profile)
+      %w[multi_agent multi_agent_v2 browser_use plugins].each do |feature|
+        assert_includes CodexHarness.flags(@base, profile: profile).each_cons(2).to_a, ["--disable", feature]
+      end
+    end
+  end
+
   def test_fail_closed_when_base_policy_changes
     %w[multi_agent multi_agent_v2].each do |feature|
       changed = Shellwords.split(@base)

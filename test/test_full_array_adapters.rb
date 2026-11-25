@@ -100,6 +100,25 @@ class FullArrayAdaptersTest < Minitest::Test
     end
   end
 
+  def test_inlined_mpi_streams_require_their_own_helper_binary_and_shape
+    binaries = %w[b0025eff23674c676c830864778aa22465b1cca6a1542ba27f1724d34374e92d
+      51d45668ef725bf440bac2882f134bfaa461c9fd88c155d83445dd220b9f245c]
+    binaries.each do |binary|
+      spec = ADAPTER::BINARIES.fetch(binary)
+      helper = spec.fetch('helper_sha256')
+      args = %w[-v -r -n 10003]
+      entry = ADAPTER.entries(binding(helper, binary), [], args: args).first
+      assert_equal spec.merge('dtype' => 'f64le', 'width' => 8), entry
+      assert_raises(RuntimeError) { ADAPTER.entries(binding(ADAPTER::CANONICAL_HELPER, binary), [], args: args) }
+      assert_raises(RuntimeError) { ADAPTER.entries(binding(helper, 'other'), [spec.fetch('location')], args: args) }
+      assert_raises(RuntimeError) { ADAPTER.entries(binding(helper, binary), [], args: %w[-v -r -n 10000]) }
+      other = ADAPTER::BINARIES.fetch((binaries - [binary]).first).fetch('helper_sha256')
+      assert_raises(RuntimeError) { ADAPTER.entries(binding(other, binary), [], args: args) }
+    end
+    assert_equal 'frame_pointer_count', ADAPTER::BINARIES.fetch(binaries.first).fetch('abi')
+    assert_equal [-0x1b8, -0x1b0], ADAPTER::BINARIES.fetch(binaries.first).values_at('start_frame_offset', 'count_frame_offset')
+  end
+
   def test_rebuild_lookup_preserves_raw_binary_binding_and_rejects_other_bytes
     Dir.mktmpdir('observer-identity-test-', '/tmp') do |directory|
       path = File.join(directory, 'fixture')

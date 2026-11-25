@@ -83,6 +83,14 @@ class ArrayBoundary(gdb.Breakpoint):
                 start, count = struct.unpack("<QQ", bytes(inferior.read_memory(register("rdi"), 16)))
                 length = count * self.width
                 name = c_string(inferior, register("rsi"))
+            elif abi == "frame_pointer_count":
+                offsets = [self.entry["start_frame_offset"], self.entry["count_frame_offset"]]
+                if (any(type(offset) is not int or not -16384 <= offset <= 16384 or offset % 8
+                        for offset in offsets) or offsets[0] == offsets[1]):
+                    raise RuntimeError("Unsupported pointer/count frame offsets")
+                start, count = [struct.unpack("<Q", bytes(inferior.read_memory(
+                    register("rbp") + offset, 8)))[0] for offset in offsets]
+                length = count * self.width
             elif abi in ("register_bounds", "register_count"):
                 valid = {"rax", "rbx", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"}
                 limit_key = "end_register" if abi == "register_bounds" else "count_register"

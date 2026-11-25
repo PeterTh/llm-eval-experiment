@@ -10,7 +10,7 @@ module ValidationAudit
       '_Z17print_results_intIjEvRKSt6vectorIT_SaIS1_EEPKc' => ['u32le', 4],
       '_Z17print_results_intIiEvRKSt6vectorIT_SaIS1_EEPKc' => ['i32le', 4]
     }.freeze
-    # All six noncanonical helpers were compared with the frozen helper. These
+    # All listed noncanonical helpers were compared with the frozen helper. These
     # changes preserve numerical output/hash semantics. Custom allocators are
     # stateless; the two span calling conventions were checked in bound ELF code.
     HELPERS = {
@@ -27,7 +27,17 @@ module ValidationAudit
       '3082da0cb830c94bd4576d86bf84504517d5ad3cd91769ca24e13a7536ccee31' => {
         '_Z13print_resultsISt4spanIKdLm18446744073709551615EEEvRKT_PKc' => 'span_reference' },
       '851d66416ad9bc180c8b7e182f86e20ea042ad59bb4a94d4e99b6dbb4b256bb8' => {
-        '_Z13print_resultsIdEvRKSt6vectorIT_SaIS1_EEPKc' => 'vector' }
+        '_Z13print_resultsIdEvRKSt6vectorIT_SaIS1_EEPKc' => 'vector' },
+      'ad23508512c2dfa8215a515462b259c9b2bd695b00e101cd5a62a44e4cbb9d4e' => {
+        '_Z13print_resultsIdEvPKT_mPKc' => 'pointer_count' },
+      '581dcf7f5071b2b3247520fc4100fa21303b1b41a31896219e48d54105603b00' => {
+        '_Z13print_resultsIdEvSt4spanIKT_Lm18446744073709551615EEPKc' => 'span_value' },
+      '03f8fe8c98f7ed1d40da3fdda67893189c7900001ddc03116a514a01f8f19076' => {
+        '_Z13print_resultsIdEvSt4spanIKT_Lm18446744073709551615EEPKc' => 'span_value' },
+      'd4922d91a839b996479060b7e6569d24ab171d8d6af5314de652bd592c385269' => {
+        '_Z13print_resultsIdEvPKT_mPKc' => 'pointer_count' },
+      '2977796cef2f4daa6d61fa8fdb34465057edbcb2230460e319b1299dae6296b0' => {
+        '_Z13print_resultsIdEvPKT_mPKc' => 'pointer_count' }
     }.freeze
     # Offsets are valid ONLY for the exact previously source-bound executables.
     # Each inlined contiguous capture stops once before the original FNV loop.
@@ -59,7 +69,19 @@ module ValidationAudit
         'location' => '_Z14collectResultsiimmPKdP14ResultsSummaryRSt5arrayIdLm10EE',
         'abi' => 'register_count', 'start_register' => 'r8', 'count_register' => 'rdx',
         'name' => 'OptionPricesBlock', 'instruction_hex' => 'f30f1efa',
-        'assembly' => 'black_scholes_hybrid_rank_blocks' }
+        'assembly' => 'black_scholes_hybrid_rank_blocks' },
+      'b0025eff23674c676c830864778aa22465b1cca6a1542ba27f1724d34374e92d' => {
+        'location' => '_Z12runBenchmarkiPPcii+0x2e8', 'abi' => 'frame_pointer_count',
+        'start_frame_offset' => -0x1b8, 'count_frame_offset' => -0x1b0,
+        'name' => 'OptionPricesBlock', 'instruction_hex' => '4585ff',
+        'helper_sha256' => '04ba52fc14d3d9c01d656977b574e26e9633b1f4bc2d7b7a22a3ad15e0b0fce5',
+        'assembly' => 'black_scholes_contiguous_rank_blocks' },
+      '51d45668ef725bf440bac2882f134bfaa461c9fd88c155d83445dd220b9f245c' => {
+        'location' => '_Z12runBenchmarkiPPcii+0x718', 'abi' => 'register_bounds',
+        'start_register' => 'rax', 'end_register' => 'r8',
+        'name' => 'OptionPricesBlock', 'instruction_hex' => '4929c0',
+        'helper_sha256' => '3df0d8f3b458d61118212699fdf1199e7f7d9ee2b749ef0874a841e53dafa16e',
+        'assembly' => 'black_scholes_contiguous_rank_blocks' }
     }.freeze
     # nvcc embeds its process ID in a non-allocated .strtab FILE symbol. For
     # this inspected ELF only, normalize those eight ASCII hex digits in a
@@ -104,7 +126,7 @@ module ValidationAudit
       helper = binding.dig('source_files', 'common/results_output.hpp', 'sha256')
       special = BINARIES[binding.fetch('binary_sha256')] || rebuilt_binary_spec(binding)
       if special
-        raise 'Special observer helper changed' unless helper == CANONICAL_HELPER
+        raise 'Special observer helper changed' unless helper == special.fetch('helper_sha256', CANONICAL_HELPER)
         if special['assembly']
           inspected_args = case special.fetch('assembly')
           when 'stencil_fixed_faces_and_rank_slabs', 'stencil_rank_slabs_with_halos'

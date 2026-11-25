@@ -84,3 +84,42 @@ All other bytes remain pinned; arbitrary executable/source changes are not
 accepted. Each observation still records and verifies the unmodified actual
 binary's SHA-256. This lookup normalization neither edits a file nor weakens the
 numerical comparator.
+
+## Inlined streams and pointer/span helpers (2026-11-25)
+
+The same GPT 6.2 batch has two further streamed MPI option outputs and seven
+Cahn–Hilliard/Stencil3D OpenMP outputs with five distinct pointer/span helper
+revisions. Source comparison establishes unchanged Kahan summation, extrema,
+samples and hash semantics. The ordinary pointer/count and span-value helpers
+use the existing System V observer ABIs, selected only by their reviewed helper
+digests and exact symbols. The streamed helpers require binary-specific sites:
+
+| Program suffix | ELF SHA-256 | Observation site and array location |
+| --- | --- | --- |
+| `gpt-6.2-sol-medium_mpi_r3` | `b0025eff23674c676c830864778aa22465b1cca6a1542ba27f1724d34374e92d` | `_Z12runBenchmarkiPPcii+0x2e8`; pointer at `rbp-0x1b8`, count at `rbp-0x1b0` |
+| `gpt-6.2-sol-medium_mpi_r4` | `51d45668ef725bf440bac2882f134bfaa461c9fd88c155d83445dd220b9f245c` | `_Z12runBenchmarkiPPcii+0x718`; start/end in `rax`/`r8` |
+
+For r3, source and disassembly establish that the local array is complete at
+the post-reduction site, before either rank branch or result collection. For r4,
+the site is the common entry to the inlined collection, before the root/non-root
+branch. Each consumes rank-ordered contiguous blocks without changing values.
+The adapters require their individual helper and ELF digests, pinned instruction
+bytes, four MPI ranks and `-v -r -n 10003`. Existing block-length checks and
+correspondence with the program's own output hash remain mandatory. The added
+frame pointer/count reader accepts only distinct, aligned, bounded integer
+offsets and retains the existing array-size guard; it never writes memory.
+
+A nine-program pilot on the unchanged, already-built executables took 22.05
+seconds including three reference captures. All arrays matched exactly: 10,003
+prices in each MPI program and 265,655 cells in each OpenMP program. These were
+observer-compatibility checks, not performance measurements or retries of
+scientific failures. No program/sequential source, executable bytes, compilation
+flags, tolerances, topology or benchmark settings changed. The initial native
+attempts retain their infrastructure-only disposition.
+
+The closed historical method map also preserves the 32 completed validations,
+including the previously covered hybrid output, with their original evidence.
+The two newly covered streamed binaries cannot reuse older observer receipts.
+Compact pilot, source/binary bindings, regression and continuation evidence is
+retained under the GPT 6.2 campaign's `evaluation/observer-helper-resume` directory;
+the preceding inventory remains in `evaluation/helper-compatibility-preflight`.

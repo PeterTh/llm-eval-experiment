@@ -13,17 +13,20 @@ class FullArrayObserverRegistersTest < Minitest::Test
           tree = ast.parse(stream.read())
       definition = next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "ArrayBoundary")
       payload = struct.pack("<ddd", 1.25, 2.5, -3.0)
+      frame_values = {-0x1b8: 0x1000, -0x1b0: 3}
       code_bytes = bytes.fromhex("f30f1efa")
       class Inferior:
           def architecture(self):
               return types.SimpleNamespace(name=lambda: "i386:x86-64")
           def read_memory(self, address, count):
+              if address - 0x8000 in frame_values and count == 8:
+                  return struct.pack("<Q", frame_values[address - 0x8000])
               if address == 0x4000:
                   return code_bytes[:count]
               if 0x1000 <= address <= 0x1000 + len(payload):
                   return payload[address - 0x1000:address - 0x1000 + count]
               raise RuntimeError("Unexpected memory read")
-      registers = {"rip": 0x4000, "r8": 0x1000, "rdx": 3, "rax": 0x1018}
+      registers = {"rip": 0x4000, "r8": 0x1000, "rdx": 3, "rax": 0x1018, "rbp": 0x8000}
       gdb = types.SimpleNamespace(Breakpoint=object, selected_inferior=lambda: Inferior(),
                                   newest_frame=lambda: types.SimpleNamespace(read_register=lambda name: registers[name]))
       scope = dict(gdb=gdb, hashlib=hashlib, os=os, struct=struct, re=re,
@@ -54,6 +57,16 @@ class FullArrayObserverRegistersTest < Minitest::Test
       assert not stopped and not errors and data == payload
       stopped, rows, errors, data = capture(base, {"rdx": 0})
       assert not stopped and not errors and data == b"" and rows[0]["elements"] == 0
+      frame_entry = dict(base, abi="frame_pointer_count", start_frame_offset=-0x1b8, count_frame_offset=-0x1b0)
+      stopped, rows, errors, data = capture(frame_entry)
+      assert not stopped and not errors and data == payload and rows[0]["elements"] == 3
+      frame_values[-0x1b0] = 0
+      stopped, rows, errors, data = capture(frame_entry)
+      assert not stopped and not errors and data == b"" and rows[0]["elements"] == 0
+      frame_values[-0x1b0] = 2**63
+      stopped, rows, errors, data = capture(frame_entry)
+      assert stopped and errors and not rows and data is None
+      frame_values[-0x1b0] = 3
       invalid = [
           (dict(base, start_register="rsp"), {}),
           (dict(base, count_register="rip"), {}),
@@ -61,16 +74,22 @@ class FullArrayObserverRegistersTest < Minitest::Test
           (base, {"rdx": -1}),
           (base, {"rdx": 2**63}),
           (dict(base, abi="register_bounds", end_register="rax"), {"rax": 0x0fff}),
+          (dict(frame_entry, start_frame_offset=-16392), {}),
+          (dict(frame_entry, count_frame_offset=16392), {}),
+          (dict(frame_entry, count_frame_offset=-0x1b8), {}),
+          (dict(frame_entry, count_frame_offset=-0x1b1), {}),
+          (dict(frame_entry, count_frame_offset="-432"), {}),
+          (dict(frame_entry, count_frame_offset=False), {}),
       ]
       for entry, updates in invalid:
           stopped, rows, errors, data = capture(entry, updates)
           assert stopped and errors and not rows and data is None
       assert payload == struct.pack("<ddd", 1.25, 2.5, -3.0) and code_bytes == bytes.fromhex("f30f1efa")
-      print(json.dumps({"positive_cases": 3, "rejected_cases": len(invalid), "memory_writes": 0}))
+      print(json.dumps({"positive_cases": 5, "rejected_cases": len(invalid) + 1, "memory_writes": 0}))
     PYTHON
     path = File.expand_path('../tools/validation_audit/full_array_observer.py', __dir__)
     out, err, status = Open3.capture3('python3', '-c', script, path)
     assert status.success?, "#{out}\n#{err}"
-    assert_equal({ 'positive_cases' => 3, 'rejected_cases' => 6, 'memory_writes' => 0 }, JSON.parse(out))
+    assert_equal({ 'positive_cases' => 5, 'rejected_cases' => 13, 'memory_writes' => 0 }, JSON.parse(out))
   end
 end

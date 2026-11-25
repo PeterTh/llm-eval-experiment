@@ -33,6 +33,14 @@ inside timing, even if in setup or a constructor. The sequential reference compu
 distances inside its timed call. Input generation, allocation and layout-only input
 copies may remain outside. Verify this independently of rank aggregation.
 
+Black-Scholes fixed-size template setup may remain outside timing. This established
+policy permits pricing coefficients, probabilities, or base prices for a fixed
+number of generator templates, independent of the requested option count. Trace
+and note the table's size and use; do not flag that setup alone as an incomplete
+timed region. This does not exempt option-count-dependent numerical computation,
+producing the requested outputs, rank aggregation, or completed device work.
+The QT-clustering input-dependent preprocessing requirement is unchanged.
+
 Apply these rules exactly:
 
 - MPI_MAX of complete per-rank elapsed durations does not require simultaneous starts.

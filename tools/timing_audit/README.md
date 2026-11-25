@@ -75,6 +75,15 @@ overwriting earlier evidence.
 The worker CLI explicitly disables shell execution, web search, hooks, and external
 integrations in addition to the read-only sandbox and source-only instructions.
 
+Black-Scholes fixed-size generator-template setup may remain outside timing,
+including tables of pricing coefficients, probabilities or base prices whose size
+does not depend on the requested option count. Record that workload distinction;
+it is not, by itself, an incomplete-region defect. This does not exempt per-option
+numerical work, output production, device completion or valid rank aggregation,
+and does not relax QT's input-dependent preprocessing boundary. New review and
+correction prompts carry the same policy; already frozen audits remain unchanged
+and require an explicitly retained, same-source policy overlay when necessary.
+
 ## QT-clustering measurement-boundary review
 
 `bin/qtclustering_boundary.rb prepare` prepares a separate, all-backend audit of

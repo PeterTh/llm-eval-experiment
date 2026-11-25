@@ -34,6 +34,14 @@ that supplies the clustering computation. The sequential reference computes dist
 inside its timed clustering call. Allocation, input generation and layout-only input
 copies may remain outside; a constructor or setup name does not exempt computation.
 
+Black-Scholes fixed-size template setup may remain outside timing. This established
+policy permits pricing coefficients, probabilities, or base prices for a fixed
+number of generator templates, independent of the requested option count. Trace
+and note the table's size and use; do not flag that setup alone as an incomplete
+timed region. This does not exempt option-count-dependent numerical computation,
+producing the requested outputs, rank aggregation, or completed device work.
+The QT-clustering input-dependent preprocessing requirement is unchanged.
+
 Fix ONLY timing measurement. Preserve the algorithm, decomposition, computed values,
 problem sizes, iteration counts, validation, result collection, command-line behavior,
 and all non-timing output. Do not opportunistically fix unrelated defects. Timing-only

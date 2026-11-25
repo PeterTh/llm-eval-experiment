@@ -70,6 +70,14 @@ computation, rank-asymmetric work that makes a non-aggregated reported interval
 unrepresentative, incompatible MPI datatypes, materially wrong units, or printing a
 value other than the globally valid duration.
 
+Black-Scholes fixed-size template setup may remain outside timing. This established
+policy permits pricing coefficients, probabilities, or base prices for a fixed
+number of generator templates, independent of the requested option count. Trace
+and note the table's size and use; do not flag that setup alone as an incomplete
+timed region. This does not exempt option-count-dependent numerical computation,
+producing the requested outputs, rank aggregation, or completed device work.
+The QT-clustering input-dependent preprocessing requirement is unchanged.
+
 Ordinary formatting to the declared unit is valid. For example, rounding or truncating
 a correctly aggregated floating-point millisecond duration to whole milliseconds is
 not `reported_value_mismatch` unless it creates a material scale/overflow/zero-time

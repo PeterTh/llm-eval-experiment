@@ -81,7 +81,21 @@ module ValidationAudit
         'start_register' => 'rax', 'end_register' => 'r8',
         'name' => 'OptionPricesBlock', 'instruction_hex' => '4929c0',
         'helper_sha256' => '3df0d8f3b458d61118212699fdf1199e7f7d9ee2b749ef0874a841e53dafa16e',
-        'assembly' => 'black_scholes_contiguous_rank_blocks' }
+        'assembly' => 'black_scholes_contiguous_rank_blocks' },
+      '5b471ff955d3c774a1adc312adad47f0b6aa68b7bad2b5208047920dd16f44ed' => {
+        'location' => '_ZN12_GLOBAL__N_112runBenchmarkEiPPc+0x1f55', 'abi' => 'register_count',
+        'start_register' => 'rbx', 'count_register' => 'rax', 'name' => 'CholeskyRowStripe',
+        'instruction_hex' => 'c5fb109598fcffff', 'assembly' => 'cholesky_root_row_stripes' },
+      'dc81d125d0757eb30e806f30a1fe2ea22e5ec67f93f1e4d270c2acfd111fc5ff' => {
+        'location' => '_Z12printResultsPKdRK7OptionsiiP19ompi_communicator_t+0x2ee',
+        'abi' => 'register_count', 'start_register' => 'r12', 'count_register' => 'r11',
+        'name' => 'GridOutputBlock', 'instruction_hex' => '49b8b301000000010000',
+        'assembly' => 'stencil_root_output_blocks' },
+      '3852a7656f9bebb362f08e15fa4beafd1548b0bf476756cac02a02883b4fda25' => {
+        'location' => '_Z23printDistributedResultsRK5WorldiPKiiP19ompi_communicator_t+0x5d9',
+        'abi' => 'register_count', 'start_register' => 'r10', 'count_register' => 'rdx',
+        'name' => 'EnergyRowSegment', 'instruction_hex' => '4c89d1',
+        'assembly' => 'unstructured_root_row_segments' }
     }.freeze
     # nvcc embeds its process ID in a non-allocated .strtab FILE symbol. For
     # this inspected ELF only, normalize those eight ASCII hex digits in a
@@ -92,7 +106,11 @@ module ValidationAudit
       '4924109e91d77d89df39a93eaf034d2ea2cff368fcc8a9545e5d98b9be88aec6' => {
         'bytes' => 1045688, 'filename_offset' => 849611,
         'prefix' => 'tmpxft_', 'suffix' => "_00000000-6_black_scholes.cudafe1.cpp\0",
-        'normalized_sha256' => '4d59f842a895dfb077e94aa68e8215b1573c2e5aff527937840942f62d8b55e9' }
+        'normalized_sha256' => '4d59f842a895dfb077e94aa68e8215b1573c2e5aff527937840942f62d8b55e9' },
+      'dc81d125d0757eb30e806f30a1fe2ea22e5ec67f93f1e4d270c2acfd111fc5ff' => {
+        'bytes' => 71072, 'filename_offset' => 64931,
+        'prefix' => 'tmpxft_', 'suffix' => "_00000000-6_stencil3d.cudafe1.cpp\0",
+        'normalized_sha256' => '55a95e4738bdd94fde14e3801233623e358bfa80d38f267149fc3d52cd110964' }
     }.freeze
     module_function
 
@@ -129,10 +147,14 @@ module ValidationAudit
         raise 'Special observer helper changed' unless helper == special.fetch('helper_sha256', CANONICAL_HELPER)
         if special['assembly']
           inspected_args = case special.fetch('assembly')
-          when 'stencil_fixed_faces_and_rank_slabs', 'stencil_rank_slabs_with_halos'
+          when 'stencil_fixed_faces_and_rank_slabs', 'stencil_rank_slabs_with_halos', 'stencil_root_output_blocks'
             %w[-v -r -x 65 -y 61 -z 67 -i 21]
           when 'black_scholes_contiguous_rank_blocks', 'black_scholes_hybrid_rank_blocks'
             %w[-v -r -n 10003]
+          when 'cholesky_root_row_stripes'
+            %w[-v -r -n 513]
+          when 'unstructured_root_row_segments'
+            %w[-v -r -n 33 -i 513]
           else raise 'Unknown streamed adapter'
           end
           raise 'Streamed adapter only covers its inspected pilot shape' unless args == inspected_args

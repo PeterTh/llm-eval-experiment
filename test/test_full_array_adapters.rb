@@ -130,4 +130,36 @@ class FullArrayAdaptersTest < Minitest::Test
       assert_equal bytes, File.binread(path)
     end
   end
+
+  def test_root_streams_are_pinned_to_individual_binaries_and_validation_shapes
+    cases = {
+      '5b471ff955d3c774a1adc312adad47f0b6aa68b7bad2b5208047920dd16f44ed' => %w[-v -r -n 513],
+      'dc81d125d0757eb30e806f30a1fe2ea22e5ec67f93f1e4d270c2acfd111fc5ff' => %w[-v -r -x 65 -y 61 -z 67 -i 21],
+      '3852a7656f9bebb362f08e15fa4beafd1548b0bf476756cac02a02883b4fda25' => %w[-v -r -n 33 -i 513]
+    }
+    cases.each do |binary, args|
+      spec = ADAPTER::BINARIES.fetch(binary)
+      entry = ADAPTER.entries(binding(ADAPTER::CANONICAL_HELPER, binary), [], args: args).first
+      assert_equal spec.merge('dtype' => 'f64le', 'width' => 8), entry
+      assert_raises(RuntimeError) { ADAPTER.entries(binding('changed', binary), [], args: args) }
+      assert_raises(RuntimeError) { ADAPTER.entries(binding(ADAPTER::CANONICAL_HELPER, 'other'), [spec.fetch('location')], args: args) }
+      assert_raises(RuntimeError) { ADAPTER.entries(binding(ADAPTER::CANONICAL_HELPER, binary), [], args: args[0...-1] + ['512']) }
+    end
+  end
+
+  def test_second_nvcc_image_normalizes_only_its_reviewed_symbol_pid
+    profile = ADAPTER::NVCC_TEMPFILE_IDENTITIES.fetch('dc81d125d0757eb30e806f30a1fe2ea22e5ec67f93f1e4d270c2acfd111fc5ff')
+    bytes = 'x'.b * profile.fetch('bytes')
+    offset = profile.fetch('filename_offset')
+    filename = profile.fetch('prefix') + '000aa6da' + profile.fetch('suffix')
+    bytes[offset, filename.bytesize] = filename
+    original = bytes.dup
+    digest = ADAPTER.normalized_nvcc_pid_digest(bytes, profile)
+    bytes[offset + 7, 8] = 'ffffffff'
+    assert_equal digest, ADAPTER.normalized_nvcc_pid_digest(bytes, profile)
+    bytes[0] = 'y'
+    refute_equal digest, ADAPTER.normalized_nvcc_pid_digest(bytes, profile)
+    assert_nil ADAPTER.normalized_nvcc_pid_digest(original + 'x', profile)
+    assert_nil ADAPTER.normalized_nvcc_pid_digest(original.sub('stencil3d', 'stencil2d'), profile)
+  end
 end

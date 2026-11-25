@@ -192,4 +192,24 @@ class NativeFullArrayValidationTest < Minitest::Test
       assert Native.compatible_methods?(Native.methods, binary_sha256: binary)
     end
   end
+
+  def test_root_stream_additions_reuse_exact_previous_receipts_for_unaffected_binaries
+    old = Native::PRE_ROOT_STREAMS_METHOD
+    %w[unaffected b0025eff23674c676c830864778aa22465b1cca6a1542ba27f1724d34374e92d
+      51d45668ef725bf440bac2882f134bfaa461c9fd88c155d83445dd220b9f245c].each do |binary|
+      assert Native.compatible_methods?(old, binary_sha256: binary)
+    end
+    old.each_key do |name|
+      refute Native.compatible_methods?(old.merge(name => 'unknown'), binary_sha256: 'unaffected')
+    end
+    %w[5b471ff955d3c774a1adc312adad47f0b6aa68b7bad2b5208047920dd16f44ed
+      dc81d125d0757eb30e806f30a1fe2ea22e5ec67f93f1e4d270c2acfd111fc5ff
+      3852a7656f9bebb362f08e15fa4beafd1548b0bf476756cac02a02883b4fda25].each do |binary|
+      [Native::PRE_STREAMED_OPTIONS_METHOD, Native::PRE_STREAMED_HALO_SLABS_METHOD,
+       Native::PRE_REGISTER_COUNT_OPTIONS_METHOD, Native::PRE_GPT62_HELPERS_METHOD, old].each do |method|
+        refute Native.compatible_methods?(method, binary_sha256: binary)
+      end
+      assert Native.compatible_methods?(Native.methods, binary_sha256: binary)
+    end
+  end
 end

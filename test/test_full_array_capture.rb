@@ -87,4 +87,42 @@ class FullArrayCaptureTest < Minitest::Test
       assert_equal values.size, object.fetch('elements')
     end
   end
+
+  def test_root_stream_rejects_missing_reordered_wrong_rank_or_changed_blocks
+    capture = ValidationAudit::FullArrayCapture
+    Dir.mktmpdir('root-stream-test-', '/tmp') do |directory|
+      counts = [3, 2, 3]
+      values = (0...counts.sum).map { |index| index + 0.25 }
+      offset = 0
+      fragments = counts.each_with_index.map do |count, index|
+        bytes = values.slice(offset, count).pack('E*')
+        offset += count
+        filename = format('array-%04d.f64le', index)
+        path = File.join(directory, filename)
+        File.binwrite(path, bytes)
+        { 'rank' => 'rank-0', 'file' => filename, 'name' => 'FixtureBlock', 'dtype' => 'f64le',
+          'elements' => count, 'sha256' => Digest::SHA256.hexdigest(bytes), 'local_path' => path }
+      end
+      assemble = ->(rows) { capture.assemble_root_stream(rows, directory,
+        name: 'Fixture', fragment_name: 'FixtureBlock', counts: counts) }
+      [fragments.drop(1), fragments + [fragments.last], fragments.reverse,
+       [fragments.first, fragments.first, fragments.last],
+       fragments.map { |f| f.merge('rank' => 'rank-1') },
+       fragments.map { |f| f.merge('name' => 'WrongBlock') },
+       fragments.map { |f| f.merge('elements' => 100) },
+       fragments.map { |f| f.merge('sha256' => 'changed') },
+       fragments.map { |f| f.merge('dtype' => 'f32le') },
+       fragments.map { |f| f.merge('file' => 'array-0000.f64le') }
+      ].each { |rows| assert_raises(RuntimeError) { assemble.call(rows) } }
+      original = File.binread(fragments.first.fetch('local_path'))
+      File.binwrite(fragments.first.fetch('local_path'), original + 'x')
+      assert_raises(RuntimeError) { assemble.call(fragments) }
+      File.binwrite(fragments.first.fetch('local_path'), original)
+      object = assemble.call(fragments)
+      assert_equal values.pack('E*'), File.binread(object.fetch('local_path'))
+      assert_equal capture.fnv(values.pack('E*')), object.fetch('fnv1a64')
+      assert_equal counts.sum, object.fetch('elements')
+      assert_equal 'Fixture', object.fetch('name')
+    end
+  end
 end

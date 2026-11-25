@@ -1,4 +1,4 @@
-# Read-only observation of streamed Black–Scholes output
+# Read-only observation of streamed result output
 
 `black-scholes_gpt-6.1-terra-ultra_mpi_r2` does not materialize the full
 result on rank zero. Its `printDistributedResults` routine consumes the local
@@ -123,3 +123,57 @@ The two newly covered streamed binaries cannot reuse older observer receipts.
 Compact pilot, source/binary bindings, regression and continuation evidence is
 retained under the GPT 6.2 campaign's `evaluation/observer-helper-resume` directory;
 the preceding inventory remains in `evaluation/helper-compatibility-preflight`.
+
+## Root-side streaming of matrix, grid and energy output (2026-11-25)
+
+Three more original GPT 6.2 programs report complete results in bounded root-side
+blocks rather than calling the common vector helper. Each adapter observes the
+already-assembled host block immediately before its original Kahan/hash loop,
+using the existing pointer/count register reader. It concatenates observed bytes
+only; it does not reconstruct computed values or obtain values from the reference.
+All use the unchanged canonical helper file and are bound to exact ELF identities:
+
+| Program | Source blob | ELF SHA-256 | Root boundary |
+| --- | --- | --- | --- |
+| `cholesky_gpt-6.2-sol-medium_mpi_r5` | `72709ff1bbd1cfdec0121d72aefd1096643a1a98` | `5b471ff955d3c774a1adc312adad47f0b6aa68b7bad2b5208047920dd16f44ed` | `runBenchmark+0x1f55`, pointer/count `rbx`/`rax` |
+| `stencil3d_gpt-6.2-sol-medium_hybrid_r1` | `bb19a7c4dea017cd9b112d97edc88ecc8dc28c97` | `dc81d125d0757eb30e806f30a1fe2ea22e5ec67f93f1e4d270c2acfd111fc5ff` | `printResults+0x2ee`, pointer/count `r12`/`r11` |
+| `unstructured_gpt-6.2-sol-medium_mpi_r1` | `5f52fb8666d46060fc6527b28bde758c7832e47b` | `3852a7656f9bebb362f08e15fa4beafd1548b0bf476756cac02a02883b4fda25` | `printDistributedResults+0x5d9`, pointer/count `r10`/`rdx` |
+
+Full mangled symbol names and pinned instruction bytes are in the adapter table.
+All source blobs belong to original-output commit
+`7a0a8b8e28af48d4ee2525c13ced317726536b25`. Source and bound disassembly establish:
+
+- Cholesky `-n 513`: eight 64-row stripes followed by one row, each 513 columns.
+- Stencil3D `65×61×67`, 21 iterations: four received/copied slabs of 18, 16, 16
+  and 17 planes, including the program's own computed/stored fixed faces.
+- Unstructured `-n 33 -i 513`: 33 rows with two consecutive 17/16-element segments
+  each, from the program's 2×2 process grid. The alternative post-last-sample loop
+  is not reached for further elements in this pinned shape.
+
+The observer requires exactly those block counts, lengths, root rank, capture
+sequence, dtype and names, plus intact captured bytes and correspondence with
+the program's own output hash. Missing, duplicate, reordered or changed blocks
+fail observation rather than silently becoming a scientific result. Non-root
+ranks must still exit normally. Only the inspected four-rank validation shapes
+are accepted. No program or executable is edited.
+
+Stencil3D also has nvcc's temporary FILE-symbol PID in non-allocated `.strtab`.
+The same reviewed identity rule normalizes only eight ASCII hex characters at
+offset 64938, requiring total size 71072, the exact `tmpxft_`/cudafe filename
+surroundings and normalized whole-image digest
+`55a95e4738bdd94fde14e3801233623e358bfa80d38f267149fc3d52cd110964`.
+Every other byte remains pinned; raw executable digests remain in the evidence.
+
+The three unchanged-binary pilots took 20.96 seconds including references.
+Stencil3D (265,655 values) and Unstructured (1,089) matched exactly; Cholesky
+(263,169) had maximum absolute error `4.973799150320701e-14`, below the existing
+`1e-5` tolerance. The ordinary summary comparisons also passed. No compilation,
+scientific criterion change or performance benchmarking was involved.
+
+The continuation retains all 114 completed validations: 113 passes and the
+ordinary generated CMake failure `cholesky_gpt-6.2-sol-medium_cuda_r4`. That
+program enables only CUDA while its toolkit lookup needs C or CXX; it is neither
+fixed nor retried. Closed historical method receipts permit reuse of completed
+observations unchanged. Pilot and continuation evidence is under
+`evaluation/observer-root-stream-resume`, with the two-case coverage preflight
+in `evaluation/streamed-boundary-preflight`.

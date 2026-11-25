@@ -146,6 +146,18 @@ module ValidationAudit
           when 'stencil_rank_slabs_with_halos'
             raise 'Unexpected streamed topology' unless backend == 'mpi'
             assemble_stencil_halo_slabs(fragments, local)
+          when 'cholesky_root_row_stripes'
+            raise 'Unexpected streamed topology' unless backend == 'mpi'
+            assemble_root_stream(fragments, local, name: 'CholeskyL', fragment_name: 'CholeskyRowStripe',
+              counts: [513 * 64] * 8 + [513])
+          when 'stencil_root_output_blocks'
+            raise 'Unexpected streamed topology' unless backend == 'hybrid'
+            assemble_root_stream(fragments, local, name: 'Grid', fragment_name: 'GridOutputBlock',
+              counts: [18, 16, 16, 17].map { |depth| depth * 65 * 61 })
+          when 'unstructured_root_row_segments'
+            raise 'Unexpected streamed topology' unless backend == 'mpi'
+            assemble_root_stream(fragments, local, name: 'ElementEnergy', fragment_name: 'EnergyRowSegment',
+              counts: [17, 16] * 33)
           else raise 'Unknown streamed adapter'
           end]
         rescue StandardError => error
@@ -172,6 +184,32 @@ module ValidationAudit
       puts JSON.generate(report.slice('id', 'observation_complete', 'errors', 'total_seconds').merge('arrays' => objects.size))
       $stdout.flush
       report
+    end
+
+    # These binary-pinned root routines have already assembled the output in
+    # its actual reporting order. Observe each complete block before its Kahan/
+    # hash loop, then concatenate the bytes without reconstructing any values.
+    # Exact counts and capture sequence reject omissions, duplicates and reorder.
+    def assemble_root_stream(fragments, local, name:, fragment_name:, counts:)
+      raise 'Missing or repeated root output block' unless fragments.size == counts.size
+      pieces = fragments.each_with_index.map do |fragment, index|
+        count = counts.fetch(index)
+        raise 'Unexpected root output block identity or dimensions' unless fragment.fetch('rank') == 'rank-0' &&
+          fragment.fetch('file') == format('array-%04d.f64le', index) &&
+          fragment.fetch('dtype') == 'f64le' && fragment.fetch('name') == fragment_name &&
+          fragment.fetch('elements') == count
+        bytes = File.binread(fragment.fetch('local_path'))
+        raise 'Root output block changed' unless bytes.bytesize == count * 8 &&
+          Digest::SHA256.hexdigest(bytes) == fragment.fetch('sha256')
+        bytes
+      end
+      bytes = pieces.join
+      path = File.join(local, 'assembled-root-stream.f64le')
+      File.open(path, File::WRONLY | File::CREAT | File::EXCL) { |file| file.write(bytes) }
+      { 'name' => name, 'dtype' => 'f64le', 'elements' => counts.sum,
+        'bytes' => bytes.bytesize, 'sha256' => Digest::SHA256.hexdigest(bytes), 'local_path' => path,
+        'fnv1a64' => fnv(bytes), 'rank' => 'assembled',
+        'assembly' => 'Observed root output blocks in their original reporting order, with exact source-reviewed dimensions and no synthesized values.' }
     end
 
     # The binary-pinned MPI printDistributedResults and hybrid collectResults

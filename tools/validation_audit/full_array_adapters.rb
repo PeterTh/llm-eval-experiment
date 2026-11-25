@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+require 'digest'
 
 module ValidationAudit
   module FullArrayAdapters
@@ -60,11 +61,48 @@ module ValidationAudit
         'name' => 'OptionPricesBlock', 'instruction_hex' => 'f30f1efa',
         'assembly' => 'black_scholes_hybrid_rank_blocks' }
     }.freeze
+    # nvcc embeds its process ID in a non-allocated .strtab FILE symbol. For
+    # this inspected ELF only, normalize those eight ASCII hex digits in a
+    # memory copy used for identity lookup. Every other byte remains pinned,
+    # including ELF headers, all loaded CPU/GPU code, data and symbol locations.
+    # The actual executable is never modified; its raw digest remains recorded.
+    NVCC_TEMPFILE_IDENTITIES = {
+      '4924109e91d77d89df39a93eaf034d2ea2cff368fcc8a9545e5d98b9be88aec6' => {
+        'bytes' => 1045688, 'filename_offset' => 849611,
+        'prefix' => 'tmpxft_', 'suffix' => "_00000000-6_black_scholes.cudafe1.cpp\0",
+        'normalized_sha256' => '4d59f842a895dfb077e94aa68e8215b1573c2e5aff527937840942f62d8b55e9' }
+    }.freeze
     module_function
+
+    def normalized_nvcc_pid_digest(bytes, profile)
+      return nil unless bytes.bytesize == profile.fetch('bytes')
+      offset, prefix, suffix = profile.values_at('filename_offset', 'prefix', 'suffix')
+      name = bytes.byteslice(offset, prefix.bytesize + 8 + suffix.bytesize)
+      return nil unless name && name.match?(/\A#{Regexp.escape(prefix)}[0-9a-f]{8}#{Regexp.escape(suffix)}\z/)
+      normalized = bytes.dup
+      normalized[offset + prefix.bytesize, 8] = '00000000'
+      Digest::SHA256.hexdigest(normalized)
+    end
+
+    def rebuilt_binary_spec(binding)
+      path = binding['executable']
+      return nil unless path && File.file?(path)
+      NVCC_TEMPFILE_IDENTITIES.each do |canonical, profile|
+        next unless File.size(path) == profile.fetch('bytes')
+        bytes = File.binread(path)
+        raise 'Observer executable binding changed' unless Digest::SHA256.hexdigest(bytes) == binding.fetch('binary_sha256')
+        next unless normalized_nvcc_pid_digest(bytes, profile) == profile.fetch('normalized_sha256')
+        return BINARIES.fetch(canonical).merge('binary_identity' => {
+          'canonical_binary_sha256' => canonical, 'normalized_sha256' => profile.fetch('normalized_sha256'),
+          'nvcc_temporary_symbol_pid_offset' => profile.fetch('filename_offset') + profile.fetch('prefix').bytesize,
+          'normalized_bytes' => 8, 'executable_file_changes' => 0 })
+      end
+      nil
+    end
 
     def entries(binding, symbols, args:)
       helper = binding.dig('source_files', 'common/results_output.hpp', 'sha256')
-      special = BINARIES[binding.fetch('binary_sha256')]
+      special = BINARIES[binding.fetch('binary_sha256')] || rebuilt_binary_spec(binding)
       if special
         raise 'Special observer helper changed' unless helper == CANONICAL_HELPER
         if special['assembly']

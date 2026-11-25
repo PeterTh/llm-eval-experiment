@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 require 'minitest/autorun'
+require 'tmpdir'
 require_relative '../tools/validation_audit/full_array_adapters'
 
 class FullArrayAdaptersTest < Minitest::Test
@@ -78,5 +79,36 @@ class FullArrayAdaptersTest < Minitest::Test
     assert_raises(RuntimeError) { ADAPTER.entries(binding(ADAPTER::CANONICAL_HELPER, binary), [], args: %w[-v -r -n 10000]) }
     assert_raises(RuntimeError) { ADAPTER.entries(binding('changed', binary), [], args: args) }
     assert_raises(RuntimeError) { ADAPTER.entries(binding(ADAPTER::CANONICAL_HELPER, 'other'), [spec.fetch('location')], args: args) }
+  end
+
+  def test_nvcc_identity_normalizes_only_reviewed_temporary_pid_bytes
+    prefix, suffix = 'tmpxft_', "_00000000-6_black_scholes.cudafe1.cpp\0"
+    bytes = "header\0#{prefix}00001234#{suffix}tail".b
+    profile = { 'bytes' => bytes.bytesize, 'filename_offset' => 7, 'prefix' => prefix, 'suffix' => suffix }
+    expected = ADAPTER.normalized_nvcc_pid_digest(bytes, profile)
+    assert_equal Digest::SHA256.hexdigest(bytes.sub('00001234', '00000000')), expected
+    assert_equal expected, ADAPTER.normalized_nvcc_pid_digest(bytes.sub('00001234', 'ffffffff'), profile)
+    assert_equal "header\0#{prefix}00001234#{suffix}tail".b, bytes
+    assert_nil ADAPTER.normalized_nvcc_pid_digest(bytes + 'x', profile)
+    assert_nil ADAPTER.normalized_nvcc_pid_digest(bytes.sub('00001234', '0000g234'), profile)
+    assert_nil ADAPTER.normalized_nvcc_pid_digest(bytes.sub('cudafe1', 'cudafe2'), profile)
+    (0...bytes.bytesize).each do |index|
+      next if (14...22).cover?(index)
+      changed = bytes.dup
+      changed.setbyte(index, changed.getbyte(index) ^ 1)
+      refute_equal expected, ADAPTER.normalized_nvcc_pid_digest(changed, profile), "unreviewed byte #{index} was ignored"
+    end
+  end
+
+  def test_rebuild_lookup_preserves_raw_binary_binding_and_rejects_other_bytes
+    Dir.mktmpdir('observer-identity-test-', '/tmp') do |directory|
+      path = File.join(directory, 'fixture')
+      bytes = 'x'.b * ADAPTER::NVCC_TEMPFILE_IDENTITIES.values.first.fetch('bytes')
+      File.binwrite(path, bytes)
+      candidate = binding(ADAPTER::CANONICAL_HELPER, Digest::SHA256.hexdigest(bytes)).merge('executable' => path)
+      assert_nil ADAPTER.rebuilt_binary_spec(candidate)
+      assert_raises(RuntimeError) { ADAPTER.rebuilt_binary_spec(candidate.merge('binary_sha256' => 'changed')) }
+      assert_equal bytes, File.binread(path)
+    end
   end
 end

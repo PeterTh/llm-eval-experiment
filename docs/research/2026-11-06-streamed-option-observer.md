@@ -71,3 +71,16 @@ Known earlier method receipts remain acceptable only for unaffected binaries,
 with their original evidence intact; the newly covered binary cannot reuse an
 older receipt. Compact pilot and resume evidence belongs to the GPT 6.2
 campaign's `evaluation/observer-resume` directory.
+
+A fresh validation build differed only in the hexadecimal process-ID characters
+of nvcc's `tmpxft_...cudafe1.cpp` filename in the non-allocated ELF `.strtab`
+section. The executable sizes, GNU build IDs, every loaded byte and complete
+`collectResults` disassembly were identical. Observer lookup therefore also
+accepts this single reviewed image after normalizing only eight ASCII hex
+characters at file offset 849618 in an in-memory identity copy. It requires the
+exact filename prefix/suffix, total size 1,045,688 bytes and whole-image normalized
+SHA-256 `4d59f842a895dfb077e94aa68e8215b1573c2e5aff527937840942f62d8b55e9`.
+All other bytes remain pinned; arbitrary executable/source changes are not
+accepted. Each observation still records and verifies the unmodified actual
+binary's SHA-256. This lookup normalization neither edits a file nor weakens the
+numerical comparator.

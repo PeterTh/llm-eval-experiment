@@ -140,6 +140,9 @@ module ValidationAudit
           when 'black_scholes_contiguous_rank_blocks'
             raise 'Unexpected streamed topology' unless backend == 'mpi'
             assemble_option_blocks(fragments, local)
+          when 'black_scholes_hybrid_rank_blocks'
+            raise 'Unexpected streamed topology' unless backend == 'hybrid'
+            assemble_option_blocks(fragments, local)
           when 'stencil_rank_slabs_with_halos'
             raise 'Unexpected streamed topology' unless backend == 'mpi'
             assemble_stencil_halo_slabs(fragments, local)
@@ -171,9 +174,9 @@ module ValidationAudit
       report
     end
 
-    # The binary-pinned printDistributedResults receives a const vector on each
-    # rank, consumes rank zero first, then receives each other rank in order.
-    # Its partition is n / ranks plus one for the first n % ranks. No values
+    # The binary-pinned MPI printDistributedResults and hybrid collectResults
+    # consume rank zero first, then receive each other rank in order. Their
+    # inspected partition is n / ranks plus one for the first n % ranks. No values
     # come from the reference; the assembled bytes must match its own output hash.
     def assemble_option_blocks(fragments, local)
       total = 10003

@@ -43,3 +43,31 @@ involved.
 Compact pilot and resume evidence is retained under the Terra Ultra campaign's
 `evaluation/observer-resume` directory; raw captures and executable scratch stay
 on local storage and are not publication artifacts.
+
+## Hybrid pointer/count output (2026-11-25)
+
+`black-scholes_gpt-6.2-sol-medium_hybrid_r2` uses the same rank-order reporting
+pattern, but `collectResults` receives a pointer and element count rather than a
+vector. The source is blob `57e16f9abfa9bdae10d492dc9dfcfe01221bb687` in original
+commit `7a0a8b8e28af48d4ee2525c13ced317726536b25`; the native validation ELF is
+`4924109e91d77d89df39a93eaf034d2ea2cff368fcc8a9545e5d98b9be88aec6`.
+At `_Z14collectResultsiimmPKdP14ResultsSummaryRSt5arrayIdLm10EE`, the inspected
+System V calling convention places the local array pointer in `r8` and its
+element count in `rdx`. Source and bound disassembly establish this boundary
+before the original rank-ordered collection and summary calculation.
+
+The binary-scoped adapter reads those registers and array bytes using the same
+hardware-breakpoint observer. It accepts only the unchanged helpers, four-rank
+hybrid topology and existing `-v -r -n 10003` case. The observed block lengths
+are 2501, 2501, 2501 and 2500. Existing rank-order assembly and correspondence
+with the program's own output hash apply unchanged; no reference values are
+used to construct the observed result.
+
+The targeted pilot took 7.61 seconds including reference capture. All 10,003
+values matched the sequential result exactly, and the ordinary comparison
+passed. No source, executable bytes, compilation, tolerances or benchmark
+settings changed. The initial observer gap is not a scientific failure.
+Known earlier method receipts remain acceptable only for unaffected binaries,
+with their original evidence intact; the newly covered binary cannot reuse an
+older receipt. Compact pilot and resume evidence belongs to the GPT 6.2
+campaign's `evaluation/observer-resume` directory.

@@ -53,7 +53,12 @@ module ValidationAudit
       '1c347e084b6c9f2ba1a11e8e1b5fab659d4d26a2915184c817576e3b4efdbf24' => {
         'location' => 'main+0xc45', 'abi' => 'frame_vector', 'frame_offset' => -0xf0,
         'name' => 'GridSlabWithHalos', 'instruction_hex' => '4c8badb0fdffff',
-        'assembly' => 'stencil_rank_slabs_with_halos' }
+        'assembly' => 'stencil_rank_slabs_with_halos' },
+      '4924109e91d77d89df39a93eaf034d2ea2cff368fcc8a9545e5d98b9be88aec6' => {
+        'location' => '_Z14collectResultsiimmPKdP14ResultsSummaryRSt5arrayIdLm10EE',
+        'abi' => 'register_count', 'start_register' => 'r8', 'count_register' => 'rdx',
+        'name' => 'OptionPricesBlock', 'instruction_hex' => 'f30f1efa',
+        'assembly' => 'black_scholes_hybrid_rank_blocks' }
     }.freeze
     module_function
 
@@ -66,7 +71,8 @@ module ValidationAudit
           inspected_args = case special.fetch('assembly')
           when 'stencil_fixed_faces_and_rank_slabs', 'stencil_rank_slabs_with_halos'
             %w[-v -r -x 65 -y 61 -z 67 -i 21]
-          when 'black_scholes_contiguous_rank_blocks' then %w[-v -r -n 10003]
+          when 'black_scholes_contiguous_rank_blocks', 'black_scholes_hybrid_rank_blocks'
+            %w[-v -r -n 10003]
           else raise 'Unknown streamed adapter'
           end
           raise 'Streamed adapter only covers its inspected pilot shape' unless args == inspected_args

@@ -12,7 +12,7 @@ module ValidationAudit
     LOG_PARTS = %w[command stdout stderr exitcode wall_time].freeze
     METHOD_NAMES = %w[native_full_array_validation.rb full_array_capture.rb
       full_array_rank.rb full_array_observer.py full_array_adapters.rb full_array_reconcile.rb].freeze
-    # The November 6 additions only enable two previously unobservable binaries.
+    # Additive adapters only enable their exact previously unobservable binaries.
     # Existing complete observations retain their original method receipts, not
     # relabelled receipts or new executions. Unknown historical methods fail shut.
     PRE_STREAMED_OPTIONS_METHOD = {
@@ -27,6 +27,11 @@ module ValidationAudit
       'native_full_array_validation.rb' => '1985f2994da3c1de93e4d9651bae5a4d229846c59ecdf4f6123b64a62ee7c556',
       'full_array_capture.rb' => '134b90afa90ce9010cb14cd1d927206bdd3bf55ee90ba25328441bb1df3b03e9',
       'full_array_adapters.rb' => 'd576d6f267b8f54724846f7b75f4e791bc73a5a942220b4a5666b560c6edd909'
+    ).freeze
+    PRE_REGISTER_COUNT_OPTIONS_METHOD = PRE_STREAMED_HALO_SLABS_METHOD.merge(
+      'native_full_array_validation.rb' => '0f5dc5fc110294db3974dd970c7d6033b63ee0c59c613c0a0c5b413a9ee75ef2',
+      'full_array_capture.rb' => '0b15a665d4610bb9d4b7a5f11e95f75bcd36163de851a2be2fd51417125e973c',
+      'full_array_adapters.rb' => '01ca6ab5bd2f031619858ec9f3919c899c5630ba3489e49b7818502fe16a64ea'
     ).freeze
     module_function
 
@@ -45,6 +50,8 @@ module ValidationAudit
 
     def compatible_methods?(recorded, binary_sha256:)
       return true if recorded == methods
+      return false if binary_sha256 == '4924109e91d77d89df39a93eaf034d2ea2cff368fcc8a9545e5d98b9be88aec6'
+      return true if recorded == PRE_REGISTER_COUNT_OPTIONS_METHOD
       return false if binary_sha256 == '1c347e084b6c9f2ba1a11e8e1b5fab659d4d26a2915184c817576e3b4efdbf24'
       recorded == PRE_STREAMED_HALO_SLABS_METHOD || (recorded == PRE_STREAMED_OPTIONS_METHOD &&
         binary_sha256 != '82bcac98d064d0427fb90ffd229fc4a03796fa39fd329e38c40e9173366f1873')

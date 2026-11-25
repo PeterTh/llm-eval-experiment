@@ -83,12 +83,14 @@ class ArrayBoundary(gdb.Breakpoint):
                 start, count = struct.unpack("<QQ", bytes(inferior.read_memory(register("rdi"), 16)))
                 length = count * self.width
                 name = c_string(inferior, register("rsi"))
-            elif abi == "register_bounds":
+            elif abi in ("register_bounds", "register_count"):
                 valid = {"rax", "rbx", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"}
-                if not {self.entry["start_register"], self.entry["end_register"]} <= valid:
+                limit_key = "end_register" if abi == "register_bounds" else "count_register"
+                if not {self.entry["start_register"], self.entry[limit_key]} <= valid:
                     raise RuntimeError("Unsupported pointer registers")
                 start = register(self.entry["start_register"])
-                length = register(self.entry["end_register"]) - start
+                limit = register(self.entry[limit_key])
+                length = limit - start if abi == "register_bounds" else limit * self.width
             else:
                 raise RuntimeError("Unsupported array ABI")
             if not (0 <= length <= max_bytes and length % self.width == 0):

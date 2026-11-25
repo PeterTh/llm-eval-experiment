@@ -156,4 +156,21 @@ class NativeFullArrayValidationTest < Minitest::Test
       binary_sha256: '82bcac98d064d0427fb90ffd229fc4a03796fa39fd329e38c40e9173366f1873')
     assert Native.compatible_methods?(Native.methods, binary_sha256: binary)
   end
+
+  def test_hybrid_option_addition_preserves_known_receipts_but_not_new_binary
+    binary = '4924109e91d77d89df39a93eaf034d2ea2cff368fcc8a9545e5d98b9be88aec6'
+    [Native::PRE_STREAMED_OPTIONS_METHOD, Native::PRE_STREAMED_HALO_SLABS_METHOD,
+     Native::PRE_REGISTER_COUNT_OPTIONS_METHOD].each do |old|
+      assert Native.compatible_methods?(old, binary_sha256: 'unaffected')
+      refute Native.compatible_methods?(old, binary_sha256: binary)
+      old.each_key do |name|
+        refute Native.compatible_methods?(old.merge(name => 'unknown'), binary_sha256: 'unaffected')
+      end
+    end
+    assert Native.compatible_methods?(Native.methods, binary_sha256: binary)
+    assert Native.compatible_methods?(Native::PRE_REGISTER_COUNT_OPTIONS_METHOD,
+      binary_sha256: '1c347e084b6c9f2ba1a11e8e1b5fab659d4d26a2915184c817576e3b4efdbf24')
+    assert Native.compatible_methods?(Native::PRE_REGISTER_COUNT_OPTIONS_METHOD,
+      binary_sha256: '82bcac98d064d0427fb90ffd229fc4a03796fa39fd329e38c40e9173366f1873')
+  end
 end

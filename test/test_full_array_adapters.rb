@@ -63,4 +63,20 @@ class FullArrayAdaptersTest < Minitest::Test
     assert_raises(RuntimeError) { ADAPTER.entries(binding('changed', binary), ['main'], args: args) }
     assert_raises(RuntimeError) { ADAPTER.entries(binding(ADAPTER::CANONICAL_HELPER, 'changed'), ['main'], args: args) }
   end
+
+  def test_hybrid_streamed_options_require_exact_binary_helper_and_shape
+    binary = '4924109e91d77d89df39a93eaf034d2ea2cff368fcc8a9545e5d98b9be88aec6'
+    spec = ADAPTER::BINARIES.fetch(binary)
+    args = %w[-v -r -n 10003]
+    entry = ADAPTER.entries(binding(ADAPTER::CANONICAL_HELPER, binary), [spec.fetch('location')], args: args).first
+    assert_equal '_Z14collectResultsiimmPKdP14ResultsSummaryRSt5arrayIdLm10EE', entry.fetch('location')
+    assert_equal 'register_count', entry.fetch('abi')
+    assert_equal 'r8', entry.fetch('start_register')
+    assert_equal 'rdx', entry.fetch('count_register')
+    assert_equal 'black_scholes_hybrid_rank_blocks', entry.fetch('assembly')
+    assert_equal 'f30f1efa', entry.fetch('instruction_hex')
+    assert_raises(RuntimeError) { ADAPTER.entries(binding(ADAPTER::CANONICAL_HELPER, binary), [], args: %w[-v -r -n 10000]) }
+    assert_raises(RuntimeError) { ADAPTER.entries(binding('changed', binary), [], args: args) }
+    assert_raises(RuntimeError) { ADAPTER.entries(binding(ADAPTER::CANONICAL_HELPER, 'other'), [spec.fetch('location')], args: args) }
+  end
 end

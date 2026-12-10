@@ -22,9 +22,9 @@ def checked(*command)
   output
 end
 
-def archive(repository, destination)
+def archive(repository, destination, revision = "HEAD")
   FileUtils.mkdir_p(destination)
-  statuses = Open3.pipeline(["git", "-C", repository, "archive", "HEAD"], ["tar", "-xf", "-", "-C", destination])
+  statuses = Open3.pipeline(["git", "-C", repository, "archive", revision], ["tar", "-xf", "-", "-C", destination])
   raise "Snapshot extraction failed" unless statuses.all?(&:success?)
 end
 
@@ -51,8 +51,8 @@ repo = File.expand_path("..", __dir__)
 bench_repo = File.expand_path("../benchmarks", repo)
 source_repo = File.join(Dir.home, "llm_para_experiments")
 raise "Benchmark worktree not clean" unless checked("git", "-C", bench_repo, "status", "--porcelain").empty?
-sequential_commit = checked("git", "-C", bench_repo, "rev-parse", "HEAD").strip
-raise "Sequential baseline changed" unless sequential_commit == "2bc11aeac658a87b5cae25d03e0669f65d32922e"
+sequential_commit = "2bc11aeac658a87b5cae25d03e0669f65d32922e"
+checked("git", "-C", bench_repo, "cat-file", "-e", "#{sequential_commit}^{commit}")
 raise "Staged source changes" unless checked("git", "-C", source_repo, "diff", "--cached", "--name-only").empty?
 pids, status = Open3.capture2("pgrep", "-u", "llmtest")
 raise "Evaluation account is busy: #{pids}" unless status.exitstatus == 1 && pids.empty?
@@ -134,7 +134,7 @@ FileUtils.mkdir_p(results)
 FileUtils.mkdir_p(File.join(Dir.home, "llm_para_agent_residue", batch), mode: 0700)
 archive(repo, File.join(campaign, "method"))
 FileUtils.cp_r(File.join(campaign, "method"), File.join(runtime, "experiment"))
-archive(bench_repo, File.join(runtime, "benchmarks"))
+archive(bench_repo, File.join(runtime, "benchmarks"), sequential_commit)
 FileUtils.cp_r(File.join(runtime, "benchmarks"), File.join(campaign, "sequential-input"))
 FileUtils.cp(binary, File.join(runtime, "opencode"), preserve: true)
 %w[run_opencode_campaign.rb monitor_generation_campaign.rb].each do |name|

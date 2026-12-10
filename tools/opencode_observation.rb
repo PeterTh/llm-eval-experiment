@@ -119,7 +119,7 @@ class OpenCodeObservationRunner
     @events = File.open(File.join(@state, "opencode-events.txt"), "w")
     @events.sync = true
     @event_thread = Thread.new do
-      http.start do |client|
+      event_http.start do |client|
         client.request(request("/event")) do |response|
           raise "Native event stream refused: #{response.code}" unless response.is_a?(Net::HTTPSuccess)
           ready << true
@@ -144,6 +144,17 @@ class OpenCodeObservationRunner
       ready << false
     end
     raise "Native event stream did not start" unless Timeout.timeout(10) { ready.pop }
+  end
+
+  def event_http
+    # SSE is a long-lived observer, not an ordinary RPC. A quiet model turn or
+    # synchronous stock-client work can delay heartbeats beyond 30 seconds.
+    # The generation deadline and ensure block still bound/close this thread;
+    # connection/stream failures remain fatal rather than silently losing events.
+    client = http
+    client.read_timeout = nil
+    client.max_retries = 0 # reconnecting cannot replay transient status events
+    client
   end
 
   def verify_server!(evidence)

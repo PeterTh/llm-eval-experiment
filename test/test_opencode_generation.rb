@@ -229,6 +229,58 @@ class OpenCodeGenerationTest < Minitest::Test
     before.each { |key, value| value ? ENV[key] = value : ENV.delete(key) }
   end
 
+  def test_event_stream_allows_quiet_periods_without_changing_rpc_timeout
+    runner = OpenCodeObservationRunner.allocate
+    runner.instance_variable_set(:@port, 12345)
+    assert_equal 30, runner.http.read_timeout
+    assert_nil runner.event_http.read_timeout
+    assert_equal 5, runner.event_http.open_timeout
+    assert_equal 0, runner.event_http.max_retries
+    assert_equal 30, runner.http.read_timeout
+  end
+
+  def recovered_event_fixture
+    @events = @events.take(1)
+    message = @session.fetch("messages").last
+    message["info"]["time"]["created"] = 1000
+    message["info"]["tokens"] = message.fetch("parts").first.fetch("tokens")
+    write_opencode_fixture(@directory)
+    File.write(File.join(@directory, "opencode-events.txt"), @events.map { |event| JSON.generate(event) + "\n" }.join)
+    File.open(File.join(@directory, "output.txt"), "a") { |file| file.puts("Net::ReadTimeout: Net::ReadTimeout with socket") }
+    record = { "schema_version" => 1, "reason" => "event_collector_read_timeout", "decision" => "retain_completed_native_observation",
+      "run_id" => @id, "session_id" => @sid, "opencode_version" => OpenCodeHarness::VERSION, "binary_sha256" => OpenCodeHarness::BINARY_SHA256,
+      "metadata_sha256" => OpenCodeGenerationRecovery::METADATA.to_h { |name| [name, Digest::SHA256.file(File.join(@directory, name)).hexdigest] },
+      "native_database_sha256" => "a" * 64, "native_log_sha256" => "b" * 64, "native_log_error_count" => 0,
+      "native_stream_log_lines" => ["timestamp=1970-01-01T00:00:02Z level=INFO message=stream providerID=openai modelID=gpt-6.1-sol session.id=#{@sid} agent=build"],
+      "native_accounting_events" => [{ "id" => "event_native", "type" => "message.part.updated.1", "data" => { "sessionID" => @sid, "part" => message.fetch("parts").first } }] }
+    File.write(File.join(@directory, OpenCodeGenerationRecovery::FILENAME), JSON.generate(record))
+    record
+  end
+
+  def test_passive_collector_recovery_preserves_complete_native_observation
+    recovered_event_fixture
+    report = read
+    assert_equal "completed", report.fetch("outcome")
+    assert_equal 110, report.fetch("total_tokens")
+    assert_equal 0, report.fetch("retry_count")
+    assert_equal 20, report.fetch("total_seconds")
+    assert_equal "event_collector_read_timeout", report.dig("event_collection_recovery", "reason")
+  end
+
+  def test_collector_recovery_rejects_retries_changed_records_and_missing_events
+    record = recovered_event_fixture
+    record["native_stream_log_lines"] *= 2
+    File.write(File.join(@directory, OpenCodeGenerationRecovery::FILENAME), JSON.generate(record))
+    assert_raises(OpenCodeHarness::Invalid) { read }
+    record = recovered_event_fixture
+    record["native_accounting_events"] = []
+    File.write(File.join(@directory, OpenCodeGenerationRecovery::FILENAME), JSON.generate(record))
+    assert_raises(OpenCodeHarness::Invalid) { read }
+    recovered_event_fixture
+    File.open(File.join(@directory, "timing.txt"), "a") { |file| file.puts("changed") }
+    assert_raises(OpenCodeHarness::Invalid) { read }
+  end
+
   def test_muse_uses_stock_responses_medium_and_route_advertised_limit
     profile = OpenCodeHarness.campaign_profile("muse-ember-1.1-oc-medium")
     model = profile.fetch("model")

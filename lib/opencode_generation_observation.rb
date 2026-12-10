@@ -3,6 +3,7 @@ require "time"
 require_relative "opencode_harness"
 require_relative "experiment_selection"
 require_relative "opencode_generation_termination"
+require_relative "opencode_generation_recovery"
 require_relative "generation_filesystem"
 
 # Static admission and exact accounting from native per-request step-finish
@@ -132,6 +133,12 @@ module OpenCodeGenerationObservation
       raise Invalid, "Conflicting native event accounting part" if previous && previous != part
       event_steps[part.fetch("id")] = part
     end
+    recovery = OpenCodeGenerationRecovery.read(directory, session: session, steps: steps, events: events, native_process: native_process)
+    if recovery
+      raise Invalid, "Collected native accounting conflicts with recovery" unless event_steps.all? { |key, part| steps[key] == part }
+      event_steps = recovery.fetch("steps")
+      paths[OpenCodeGenerationRecovery::FILENAME] = File.join(directory, OpenCodeGenerationRecovery::FILENAME)
+    end
     raise Invalid, "Native events/session accounting differs" unless event_steps == steps
     raise Invalid, "Native transcript/session accounting differs" unless transcript_steps.all? { |key, part| steps[key] == part }
     # Stock `run --attach` can exit before printing its terminal step-finish
@@ -148,7 +155,7 @@ module OpenCodeGenerationObservation
     if info["tokens"]
       raise Invalid, "Native session total disagrees with request counters" unless normalize_usage(info["tokens"]) == totals
     end
-    backoff, retries = retry_backoff(events, sid, native_process, interrupted: !!interrupted)
+    backoff, retries = recovery ? [0.0, 0] : retry_backoff(events, sid, native_process, interrupted: !!interrupted)
     raise Invalid, "Retry waits exceed duration" if backoff > duration
     report = { "id" => id, "model" => model, "reasoning_effort" => effort, "version" => version,
       "session_id" => sid, "tools" => tools, "tools_called" => calls.uniq.sort,
@@ -161,6 +168,7 @@ module OpenCodeGenerationObservation
       "sha256" => paths.transform_values { |path| Digest::SHA256.file(path).hexdigest } }
     report["output_token_policy"] = output_policy if output_policy
     report["filesystem_isolation"] = filesystem if filesystem
+    report["event_collection_recovery"] = recovery.reject { |key, _| key == "steps" } if recovery
     if baseline
       %w[model reasoning_effort version tools resolved_model].each do |key|
         raise Invalid, "OpenCode #{key} differs from accepted preflight" unless report[key] == baseline.fetch(key)

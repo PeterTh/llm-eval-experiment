@@ -285,6 +285,14 @@ and reasoning text already in the transcript. Databases, dependencies, binaries
 and credentials are excluded. Configuration and accounting anomalies stop further
 launches without repeating accepted observations.
 
+A passive event-collector timeout does not justify repeating a completed model
+observation. Where the native persisted event log contains every accounting part,
+and the native SDK log proves one invocation per completed request with no retry,
+a hash-bound `opencode-recovery.txt` can supplement the original evidence. The
+source, transcript, process status and recorded duration remain unchanged. Other
+incomplete streams still fail admission. The SSE subscriber has no idle-read
+timeout or automatic reconnect; the production deadline still bounds the task.
+
 An explicitly adjudicated model-caused termination retains the original source,
 transcript, timing and failed exit status; it receives no fresh attempt. A
 hash-bound `generation-termination.txt` records that decision and any recovered

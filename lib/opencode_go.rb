@@ -19,7 +19,9 @@ module OpenCodeGo
     data = requester.call("/zen/go/v1/usage")
     models = requester.call("/inference/go/v1/models").fetch("data")
     model_id = model.split("/", 2).last
-    raise Invalid, "Requested Go model is no longer available: #{model_id}" unless models.any? { |entry| entry["id"] == model_id }
+    published = models.find { |entry| entry["id"] == model_id }
+    raise Invalid, "Requested Go model is no longer available: #{model_id}" unless published
+    verify_catalog!(published, profile)
     windows = validate_usage(data.fetch("usage"))
     free = profile.fetch("free_only")
     raise Invalid, "Free-only route changed" if free && !model_id.end_with?("-free")
@@ -30,6 +32,23 @@ module OpenCodeGo
       "blocked_windows" => blocked, "allowed" => blocked.empty?, "resume_not_before" => resume && (resume + 60).utc.iso8601 }
   rescue KeyError, JSON::ParserError, ArgumentError, TypeError => e
     raise Invalid, "Invalid Go access response: #{e.message}"
+  end
+
+  def verify_catalog!(published, profile)
+    contract = profile["catalog_contract"]
+    return unless contract
+    raise Invalid, "Published model identity or API changed" unless published["canonical_id"] == contract.fetch("canonical_id") &&
+      published["recommended_api"] == contract.fetch("recommended_api") &&
+      published.dig("api", "responses", "base_url") == contract.fetch("base_url") &&
+      published.dig("api", "responses", "sdk", "aisdk") == contract.fetch("sdk")
+    raise Invalid, "Published model limits changed" unless published["limit"] == contract.slice("context", "output")
+    raise Invalid, "Published medium reasoning is unavailable" unless
+      published.dig("capabilities", "reasoning", "effort")&.include?(profile.fetch("reasoning_effort"))
+    if profile.fetch("free_only")
+      prices = [published.dig("cost", "text", "input", "price"), published.dig("cost", "text", "output", "price"),
+        published.dig("cost", "text", "input", "cache", "read")]
+      raise Invalid, "Free model pricing changed or is unavailable" unless prices.all? { |price| price.is_a?(Numeric) && price.zero? }
+    end
   end
 
   def validate_usage(usage)

@@ -48,7 +48,7 @@ paths.zip(manifests, order).each do |path, manifest, profile|
   raise "Isolation preflight differs" unless evidence.dig("isolation", "filesystem_isolation", "policy") == GenerationFilesystem::POLICY
   raise "Wrong preflight route" unless evidence.dig("isolation", "model") == manifest.fetch("models").fetch(profile).fetch("model")
   paused = manifest.fetch("paused_campaign").fetch("path")
-  raise "Fable STOP missing" unless File.file?(File.join(paused, "STOP"))
+  GenerationPriority.verify_guard!(manifest.fetch("paused_campaign"))
   fable = JSON.parse(File.read(File.join(paused, "campaign.json")))
   %w[generation_unit monitor_unit monitor_timer].each do |key|
     raise "Fable unit active" unless checked("systemctl", "--user", "show", fable.fetch(key), "-p", "ActiveState", "--value").strip == "inactive"
@@ -67,7 +67,7 @@ queue = { "created_at" => Time.now.utc.iso8601, "campaigns" => paths, "profiles"
   "schedule" => paths.size == 1 ? "Single approved campaign; pause and release host at a quota boundary. No alternate model. All generation serial; no native evaluation overlaps it." : "First campaign, then the free campaign; yield early at a subscription-quota boundary and return to unfinished first-campaign work. All generation serial; no native evaluation overlaps it.",
   "go_balance_fallback_disabled" => true, "operator_confirmation" => "Use balance off, previously confirmed by the user; this campaign does not change billing settings.",
   "free_model_substitution_allowed" => false, "fable" => manifests.first.fetch("paused_campaign") }
-if paths.size == 1
+if paths.size == 1 && manifests.first.fetch("paused_campaign")["state"] != "complete"
   queue["yield_at"] = manifests.first.fetch("paused_campaign").fetch("resume_not_before")
   raise "Priority campaign is already due; reassess order before launching" unless Time.iso8601(queue.fetch("yield_at")) > Time.now
 end

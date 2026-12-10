@@ -4,13 +4,14 @@ require "json"
 require "fileutils"
 require "time"
 require_relative "generation_campaign"
+require_relative "../lib/generation_priority"
 
 # Serial generation only. Each campaign retains its usual controller, gate,
 # original-source commit and cleanup. No evaluation overlaps the next campaign.
 class OpenCodeCampaignQueue
   PROFILES = %w[deepseek-v4.1-flash-oc-high minimax-m3.1-flash-oc-medium].freeze
   PROFILE_PAIRS = [PROFILES, %w[claude-haiku-5.5-oc-medium beam-1.0-oc-medium].freeze].freeze
-  PROFILE_ORDERS = [*PROFILE_PAIRS, %w[glm-5.3-oc-high].freeze].freeze
+  PROFILE_ORDERS = [*PROFILE_PAIRS, %w[glm-5.3-oc-high].freeze, %w[muse-ember-1.1-oc-medium].freeze].freeze
 
   def initialize(root)
     @root = File.realpath(root)
@@ -97,8 +98,7 @@ class OpenCodeCampaignQueue
   def run_campaign(path, manifest, quota_mode:)
     driver = GenerationCampaign.new(path, go_quota_mode: quota_mode, stop_files: [File.join(@root, "STOP")], yield_at: @queue["yield_at"])
     driver.ensure_account_idle!
-    paused = manifest.fetch("paused_campaign").fetch("path")
-    raise "Fable STOP guard absent" unless File.exist?(File.join(paused, "STOP"))
+    GenerationPriority.verify_guard!(manifest.fetch("paused_campaign"))
     driver.preflight unless File.file?(File.join(path, "preflight-gate.json"))
     review_preflight(path, manifest, driver)
     driver.run

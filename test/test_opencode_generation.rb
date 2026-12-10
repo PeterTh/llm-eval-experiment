@@ -229,6 +229,20 @@ class OpenCodeGenerationTest < Minitest::Test
     before.each { |key, value| value ? ENV[key] = value : ENV.delete(key) }
   end
 
+  def test_muse_uses_stock_responses_medium_and_route_advertised_limit
+    profile = OpenCodeHarness.campaign_profile("muse-ember-1.1-oc-medium")
+    model = profile.fetch("model")
+    assert profile.fetch("free_only")
+    opencode_fixture(@directory, model: model, advertised_output: true)
+    report = OpenCodeGenerationObservation.read(@directory, model: model, effort: "medium")
+    assert_equal 270_000, report.dig("output_token_policy", "max_output_tokens")
+    assert_equal "@ai-sdk/openai", @evidence.dig("resolved_model", "api", "npm")
+    OpenCodeHarness::FORBIDDEN_TOOLS.each { |tool| assert_equal "deny", @evidence.dig("requested_config", "permission", tool) }
+    @evidence["resolved_model"]["api"]["npm"] = "@ai-sdk/openai-compatible"
+    write_opencode_fixture(@directory)
+    assert_raises(OpenCodeHarness::Invalid) { OpenCodeGenerationObservation.read(@directory, model: model, effort: "medium") }
+  end
+
   def test_advertised_go_limits_override_inherited_caps_but_leave_openai_unchanged
     key = OpenCodeHarness::OUTPUT_TOKEN_FLAG
     before = ENV[key]

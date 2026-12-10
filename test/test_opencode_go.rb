@@ -79,6 +79,36 @@ class OpenCodeGoTest < Minitest::Test
     assert_raises(OpenCodeGo::Invalid) { check("opencode-go/glm-5.3") }
   end
 
+  def muse_model
+    { "id" => "muse-ember-1.1-free", "canonical_id" => "meta/muse-ember-1.1", "recommended_api" => "responses",
+      "api" => { "responses" => { "base_url" => "https://opencode.ai/inference/go/openai/v1", "sdk" => { "aisdk" => "@ai-sdk/openai" } } },
+      "limit" => { "context" => 1_048_576, "output" => 270_000 },
+      "capabilities" => { "reasoning" => { "effort" => %w[minimal low medium high xhigh max] } },
+      "cost" => { "text" => { "input" => { "price" => 0, "cache" => { "read" => 0 } }, "output" => { "price" => 0 } } } }
+  end
+
+  def test_muse_requires_the_free_offer_identity_limits_effort_and_responses_route
+    @models << muse_model
+    @usage.each_value { |window| window.merge!("status" => "rate-limited", "percent" => 100) }
+    assert check("opencode-go/muse-ember-1.1-free").fetch("allowed")
+    changes = [
+      ->(m) { m["canonical_id"] = "meta/other" },
+      ->(m) { m["api"]["responses"]["base_url"] = "https://example.invalid" },
+      ->(m) { m["recommended_api"] = "chat" },
+      ->(m) { m["limit"]["output"] = 32_000 },
+      ->(m) { m["capabilities"]["reasoning"]["effort"] = %w[high max] },
+      ->(m) { m["cost"]["text"]["output"]["price"] = 0.35 },
+      ->(m) { m.delete("cost") }
+    ]
+    changes.each do |change|
+      @models[-1] = muse_model
+      change.call(@models.last)
+      assert_raises(OpenCodeGo::Invalid) { check("opencode-go/muse-ember-1.1-free") }
+    end
+    @models[-1] = { "id" => "muse-ember-1.1" }
+    assert_raises(OpenCodeGo::Invalid) { check("opencode-go/muse-ember-1.1-free") }
+  end
+
   class QuotaOnlyCampaign < GenerationCampaign
     attr_accessor :access_report
     def ensure_account_idle!; end

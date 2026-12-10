@@ -21,6 +21,11 @@ module OpenCodeFixture
     if OpenCodeHarness.output_token_policy(model)
       @evidence["resolved_model"]["limit"] = { "context" => 1_000_000, "output" => OpenCodeHarness::GO_OUTPUT_TOKEN_LIMITS.fetch(model) }
     end
+    profile = OpenCodeHarness::CAMPAIGN_PROFILES.values.find { |entry| entry["model"] == model }
+    if (contract = profile["catalog_contract"])
+      @evidence["resolved_model"]["api"] = { "npm" => contract.fetch("sdk"), "url" => contract.fetch("base_url") }
+      @evidence["resolved_model"]["limit"] = contract.slice("context", "output")
+    end
     if advertised_output
       @evidence["output_token_policy"] = OpenCodeHarness.output_token_policy(model)
       @evidence["flags"] = OpenCodeHarness.flags(model: model)

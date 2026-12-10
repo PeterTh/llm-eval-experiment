@@ -1,0 +1,20 @@
+{
+  "source": "https://models.dev/api.json",
+  "access_source": "https://opencode.ai/inference/go/v1/models",
+  "retrieved_at": "2026-12-10",
+  "model": "opencode-go/muse-ember-1.1-free",
+  "canonical_model_id": "meta/muse-ember-1.1",
+  "model_card": "https://research.meta.ai/blog/muse-ember-1-1",
+  "note": "Published Go model definition missing from the pinned CLI catalog. Stock OpenAI Responses adapter and stock build prompt; explicit medium effort. Free alias only, no paid replacement. This route advertises 270000 output tokens, distinct from Meta's direct API allowance.",
+  "config": {
+    "name": "Muse Ember 1.1 Free",
+    "attachment": true,
+    "reasoning": true,
+    "tool_call": true,
+    "temperature": true,
+    "modalities": {"input": ["text", "image", "video", "pdf"], "output": ["text"]},
+    "limit": {"context": 1048576, "output": 270000},
+    "provider": {"npm": "@ai-sdk/openai", "api": "https://opencode.ai/inference/go/openai/v1"},
+    "cost": {"input": 0, "output": 0, "cache_read": 0}
+  }
+}

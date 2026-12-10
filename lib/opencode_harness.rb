@@ -44,6 +44,17 @@ module OpenCodeHarness
       "model" => "opencode-go/glm-5.3", "reasoning_effort" => "high",
       "label" => "GLM 5.3 OpenCode high", "slug" => "glm53-opencode-high", "unit_slug" => "glm53-oc",
       "access" => "opencode-go", "free_only" => false
+    }.freeze,
+    "muse-ember-1.1-oc-medium" => {
+      "model" => "opencode-go/muse-ember-1.1-free", "reasoning_effort" => "medium",
+      "label" => "Muse Ember 1.1 OpenCode medium", "slug" => "muse-ember11-opencode-medium", "unit_slug" => "ember11-oc",
+      "access" => "opencode-go", "free_only" => true,
+      "definition" => "muse-ember-1.1-free.json",
+      "catalog_contract" => {
+        "canonical_id" => "meta/muse-ember-1.1", "recommended_api" => "responses",
+        "base_url" => "https://opencode.ai/inference/go/openai/v1",
+        "sdk" => "@ai-sdk/openai", "context" => 1_048_576, "output" => 270_000
+      }.freeze
     }.freeze
   }.freeze
   FORBIDDEN_TOOLS = %w[webfetch websearch task question plan_enter plan_exit].freeze
@@ -64,7 +75,8 @@ module OpenCodeHarness
     "opencode-go/minimax-m3.1-flash-free" => 512_000,
     "opencode-go/claude-haiku-5-5" => 128_000,
     "opencode-go/beam-free" => 131_072,
-    "opencode-go/glm-5.3" => 131_072
+    "opencode-go/glm-5.3" => 131_072,
+    "opencode-go/muse-ember-1.1-free" => 270_000
   }.freeze
   class Invalid < StandardError; end
   module_function
@@ -106,6 +118,12 @@ module OpenCodeHarness
     if model == "opencode-go/claude-haiku-5-5"
       raise Invalid, "Haiku must use the stock Anthropic adapter" unless resolved.dig("api", "npm") == "@ai-sdk/anthropic"
       raise Invalid, "Unexpected Haiku reasoning override" if resolved.fetch("options").key?("reasoningEffort")
+    end
+    profile = CAMPAIGN_PROFILES.values.find { |entry| entry["model"] == model }
+    if (contract = profile&.fetch("catalog_contract", nil))
+      raise Invalid, "Model API adapter differs" unless resolved.dig("api", "npm") == contract.fetch("sdk") &&
+        resolved.dig("api", "url") == contract.fetch("base_url")
+      raise Invalid, "Model context limit differs" unless resolved.dig("limit", "context") == contract.fetch("context")
     end
   end
 

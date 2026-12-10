@@ -179,7 +179,9 @@ substitution of Claude Code's agent loop. OpenAI documents
 `tools/prepare_opencode_campaign.rb` freezes committed method sources, the existing
 sequential baseline, the executable and the full ordered selection into a local
 runtime with persistent provenance under home. It verifies that Fable remains
-fully suspended. The predeclared production pilot covers black-scholes/OMP,
+fully suspended or has completed with matching observation/completion receipts.
+Use `--runtime-parent=PATH` to place the reproducible frozen runtime on local SSD;
+NFS scratch is rejected. The predeclared production pilot covers black-scholes/OMP,
 nbody/CUDA, floydwarshall/MPI and qtclustering/hybrid, repetition 1. Accept it using
 the normal campaign controller, review the infrastructure evidence, then start
 `run` with the same campaign: all four observations are reused, independent of
@@ -205,14 +207,20 @@ confirmation that **Use balance is off**, with no paid-credit fallback. Its prof
 are `deepseek-v4.1-flash-oc-high` (the middle supported effort; no medium is exposed),
 `minimax-m3.1-flash-oc-medium` (the free alias only),
 `claude-haiku-5.5-oc-medium`, `beam-1.0-oc-medium` (the free alias only), and
-`glm-5.3-oc-high` (the middle supported effort; no medium is exposed). Prepare one with
+`glm-5.3-oc-high` (the middle supported effort; no medium is exposed), and
+`muse-ember-1.1-oc-medium` (the free alias only). Prepare one with
 `--profile=PROFILE --go-balance-fallback-disabled`. MiniMax and Beam catalog entries
 are frozen in `lib/opencode_models/`; the stock executable, prompts and adapters are
-unchanged. Go's native edit/write tools serve the same local editing capability as
+unchanged. Ember's frozen entry uses the stock OpenAI Responses adapter, explicit
+medium effort and the Go route's advertised 270,000-token output allowance.
+Admission checks its published identity, route, limits, medium support and zero
+pricing before each observation; an unavailable or changed free offer stops new
+launches without a paid substitute. Go's native edit/write tools serve the same local editing capability as
 the OpenAI adapter's apply-patch tool.
 
 Haiku uses the stock Anthropic adapter's adaptive-thinking `effort` option;
-the other Go profiles use their stock OpenAI-compatible `reasoningEffort` option.
+Ember uses OpenAI Responses `reasoningEffort`, and the other Go profiles use
+their stock OpenAI-compatible `reasoningEffort` option.
 The requested and resolved settings are checked before inference and again in
 the retained observation. Haiku's native comparison is batch `20261012-111947`,
 profile `claude-haiku-5.5-cc-medium`. The provider route changes along with the
@@ -230,7 +238,7 @@ not grounds for an automatic retry.
 
 `tools/opencode_campaign_queue.rb run QUEUE_ROOT` accepts a `queue.json` listing
 an approved order of prepared campaign paths in `campaigns`: DeepSeek then MiniMax,
-Haiku then Beam, or GLM alone, plus a passing
+Haiku then Beam, GLM alone, or Ember alone, plus a passing
 `regression-tests.log` in each campaign. It checks the four reusable pilots before
 continuing each campaign. Read-only Go admission checks run between observations,
 outside task timing: paid generation pauses at 95% of any quota window. The queue
@@ -253,7 +261,8 @@ The setup directory contains `setup-check.json` and `regression-tests.log`.
 For a single profile, `tools/check_opencode_campaign_setup.rb PROFILE EMPTY_DIRECTORY`
 runs the no-inference checks and retains selected public model metadata, including
 published pricing, without retaining credentials or whole catalogs.
-The single-campaign launcher sets `yield_at` to the preserved Fable weekly reset.
+When Fable is suspended, the single-campaign launcher sets `yield_at` to its
+preserved weekly reset. A verified completed Fable campaign has no pending reset.
 The queue holds the shared native-performance lock for its lifetime. The launched
 four-hour timer records progress; it does not notify an assistant by itself.
 

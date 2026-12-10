@@ -11,6 +11,7 @@ require "optparse"
 require_relative "../lib/experiment_selection"
 require_relative "../lib/opencode_harness"
 require_relative "../lib/generation_filesystem"
+require_relative "../lib/generation_priority"
 
 # Host-specific campaign preparation. It freezes only committed method sources,
 # never changes the user's worktree, never launches an inference, and preserves
@@ -35,10 +36,12 @@ end
 
 profile_name = "gpt-6.1-sol-oc-medium"
 go_balance_disabled = false
+runtime_parent = "/tmp"
 OptionParser.new do |options|
   options.banner = "Usage: prepare_opencode_campaign.rb [--profile=PROFILE]"
   options.on("--profile=PROFILE", "Approved OpenCode campaign profile") { |value| profile_name = value }
   options.on("--go-balance-fallback-disabled", "Operator confirmed Go Use balance is off") { go_balance_disabled = true }
+  options.on("--runtime-parent=PATH", "Existing local scratch directory for the frozen executable/runtime") { |value| runtime_parent = File.realpath(value) }
 end.parse!
 raise "Unexpected arguments: #{ARGV.join(' ')}" unless ARGV.empty?
 profile = OpenCodeHarness.campaign_profile(profile_name)
@@ -56,46 +59,54 @@ raise "Evaluation account is busy: #{pids}" unless status.exitstatus == 1 && pid
 binary = "/home/llmtest/.local/share/opencode-eval/versions/#{OpenCodeHarness::VERSION}/opencode"
 raise "Installed executable changed" unless Digest::SHA256.file(binary).hexdigest == OpenCodeHarness::BINARY_SHA256
 fable = File.join(Dir.home, "llm_para_campaigns/20261011-092100-fable51-medium")
-pause_path = File.join(fable, "operator-pause-20261017.json")
-pause = JSON.parse(File.read(pause_path))
-raise "Fable is not fully paused" unless File.exist?(File.join(fable, "STOP")) && pause["state"] == "operator_paused" && pause["automatic_restart_enabled"] == false
-preserved = pause.fetch("observation_sha256")
-raise "Fable preserved scope differs" unless preserved.size == 95
-preserved.each do |name, digest|
-  raise "Paused Fable observation changed: #{name}" unless Digest::SHA256.file(File.join(fable, "observations", name)).hexdigest == digest
-end
-pause_count = preserved.size
-pause_reset = pause.fetch("next_weekly_reset")
-tranche_files = [
-  ["quota-resume-20261030/tranche-completion-20261031.json", "retained-after-tranche-20261031-sha256.json"],
-  ["filesystem-isolation-20261024/tranche-completion.json", "retained-after-tranche-sha256.json"]
-]
-latest = tranche_files.find { |receipt, _| File.file?(File.join(fable, receipt)) }
-if latest
-  tranche_path = File.join(fable, latest.first)
-  tranche = JSON.parse(File.read(tranche_path))
-  raise "Fable tranche is not suspended" unless tranche["status"] == "quota_paused_account_idle" && tranche["automatic_restart_enabled"] == false
-  retained_path = File.join(File.dirname(tranche_path), latest.last)
-  raise "Fable retention manifest changed" unless Digest::SHA256.file(retained_path).hexdigest == tranche.fetch("retained_files_sha256")
-  retained = JSON.parse(File.read(retained_path))
-  pause_count = tranche.fetch("completed")
-  raise "Fable retained scope differs" unless retained.keys.map { |name| name.split("/").first }.uniq.size == pause_count
-  retained.each do |name, digest|
-    raise "Paused Fable source changed: #{name}" unless Digest::SHA256.file(File.join(source_repo, "20261011-092100", name)).hexdigest == digest
-  end
-  progress = JSON.parse(File.read(File.join(fable, "progress.json")))
-  raise "Fable progress differs" unless progress.fetch("completed") == pause_count && Dir[File.join(fable, "observations/*.json")].size == pause_count
-  tranche.fetch("observation_sha256", {}).each do |name, digest|
+progress_path = File.join(fable, "progress.json")
+if File.file?(progress_path) && JSON.parse(File.read(progress_path))["status"] == "complete"
+  priority_record = GenerationPriority.completed_receipt(fable)
+else
+  pause_path = File.join(fable, "operator-pause-20261017.json")
+  pause = JSON.parse(File.read(pause_path))
+  raise "Fable is not fully paused" unless File.exist?(File.join(fable, "STOP")) && pause["state"] == "operator_paused" && pause["automatic_restart_enabled"] == false
+  preserved = pause.fetch("observation_sha256")
+  raise "Fable preserved scope differs" unless preserved.size == 95
+  preserved.each do |name, digest|
     raise "Paused Fable observation changed: #{name}" unless Digest::SHA256.file(File.join(fable, "observations", name)).hexdigest == digest
   end
-  reset = if tranche["next_weekly_reset"]
-    Time.iso8601(tranche.fetch("next_weekly_reset"))
-  else
-    tranche.fetch("quota").fetch("limits").select { |limit| limit["kind"] == "weekly_scoped" && limit["is_active"] }.map { |limit| Time.iso8601(limit.fetch("resets_at")) }.max
+  pause_count = preserved.size
+  pause_reset = pause.fetch("next_weekly_reset")
+  tranche_files = [
+    ["quota-resume-20261030/tranche-completion-20261031.json", "retained-after-tranche-20261031-sha256.json"],
+    ["filesystem-isolation-20261024/tranche-completion.json", "retained-after-tranche-sha256.json"]
+  ]
+  latest = tranche_files.find { |receipt, _| File.file?(File.join(fable, receipt)) }
+  if latest
+    tranche_path = File.join(fable, latest.first)
+    tranche = JSON.parse(File.read(tranche_path))
+    raise "Fable tranche is not suspended" unless tranche["status"] == "quota_paused_account_idle" && tranche["automatic_restart_enabled"] == false
+    retained_path = File.join(File.dirname(tranche_path), latest.last)
+    raise "Fable retention manifest changed" unless Digest::SHA256.file(retained_path).hexdigest == tranche.fetch("retained_files_sha256")
+    retained = JSON.parse(File.read(retained_path))
+    pause_count = tranche.fetch("completed")
+    raise "Fable retained scope differs" unless retained.keys.map { |name| name.split("/").first }.uniq.size == pause_count
+    retained.each do |name, digest|
+      raise "Paused Fable source changed: #{name}" unless Digest::SHA256.file(File.join(source_repo, "20261011-092100", name)).hexdigest == digest
+    end
+    progress = JSON.parse(File.read(File.join(fable, "progress.json")))
+    raise "Fable progress differs" unless progress.fetch("completed") == pause_count && Dir[File.join(fable, "observations/*.json")].size == pause_count
+    tranche.fetch("observation_sha256", {}).each do |name, digest|
+      raise "Paused Fable observation changed: #{name}" unless Digest::SHA256.file(File.join(fable, "observations", name)).hexdigest == digest
+    end
+    reset = if tranche["next_weekly_reset"]
+      Time.iso8601(tranche.fetch("next_weekly_reset"))
+    else
+      tranche.fetch("quota").fetch("limits").select { |limit| limit["kind"] == "weekly_scoped" && limit["is_active"] }.map { |limit| Time.iso8601(limit.fetch("resets_at")) }.max
+    end
+    raise "Missing Fable weekly reset" unless reset
+    pause_reset = reset.utc.iso8601
+    pause_path = tranche_path
   end
-  raise "Missing Fable weekly reset" unless reset
-  pause_reset = reset.utc.iso8601
-  pause_path = tranche_path
+  priority_record = { "path" => fable, "pause_receipt_sha256" => Digest::SHA256.file(pause_path).hexdigest,
+    "resume_not_before" => pause_reset, "verified_preserved_observations" => pause_count,
+    "constraint" => "Fable remains fully suspended; campaigns never run concurrently under llmtest." }
 end
 fable_manifest = JSON.parse(File.read(File.join(fable, "campaign.json")))
 %w[generation_unit monitor_unit monitor_timer].each do |key|
@@ -113,7 +124,8 @@ batch = Time.now.utc.strftime("%Y%m%d-%H%M%S")
 campaign = File.join(Dir.home, "llm_para_campaigns/#{batch}-#{profile.fetch('slug')}")
 results = File.join(source_repo, batch)
 raise "Campaign already exists" if File.exist?(campaign) || File.exist?(results) || File.exist?("/home/llmtest/evals/#{batch}")
-runtime = Dir.mktmpdir("#{profile.fetch('slug')}-generation-", "/tmp")
+raise "Runtime scratch must not be on NFS" if checked("findmnt", "-n", "-o", "FSTYPE", "-T", runtime_parent).strip.start_with?("nfs")
+runtime = Dir.mktmpdir("#{profile.fetch('slug')}-generation-", runtime_parent)
 FileUtils.chmod(0755, runtime)
 FileUtils.mkdir_p(campaign, mode: 0700)
 FileUtils.mkdir_p(results)
@@ -157,9 +169,7 @@ manifest = { "schema_version" => 1, "campaign_id" => batch, "prepared_at" => Tim
   "initial_generated_source_commit" => checked("git", "-C", source_repo, "rev-parse", "HEAD").strip,
   "preflight_unit" => "llm-#{profile.fetch('unit_slug')}-preflight-#{batch}.service", "generation_unit" => "llm-#{profile.fetch('unit_slug')}-generation-#{batch}.service",
   "monitor_unit" => "llm-#{profile.fetch('unit_slug')}-monitor-#{batch}.service", "monitor_timer" => "llm-#{profile.fetch('unit_slug')}-monitor-#{batch}.timer",
-  "paused_campaign" => { "path" => fable, "pause_receipt_sha256" => Digest::SHA256.file(pause_path).hexdigest,
-    "resume_not_before" => pause_reset, "verified_preserved_observations" => pause_count,
-    "constraint" => "Fable remains fully suspended; campaigns never run concurrently under llmtest." },
+  "paused_campaign" => priority_record,
   "comparison" => { "native_batch" => profile["native_batch"], "native_profile" => profile["native_profile"],
     "native_sol_batch" => "20261006-204623", "native_sol_profile" => "gpt-6.1-sol-medium",
     "native_sonnet_batch" => "20261014-212207", "native_sonnet_profile" => "claude-sonnet-5.5-cc-medium",

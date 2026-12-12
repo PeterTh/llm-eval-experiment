@@ -285,6 +285,11 @@ and reasoning text already in the transcript. Databases, dependencies, binaries
 and credentials are excluded. Configuration and accounting anomalies stop further
 launches without repeating accepted observations.
 
+The live CLI transcript is also captured outside the model's filesystem namespace.
+After the agent stops, a removed or changed workspace log is restored verbatim
+from that protected stream, with a hash-bound `opencode-transcript.txt` receipt.
+The temporary duplicate is then removed; model invocation and task inputs are unchanged.
+
 A passive event-collector timeout does not justify repeating a completed model
 observation. Where the native persisted event log contains every accounting part,
 and the native SDK log proves one invocation per completed request with no retry,

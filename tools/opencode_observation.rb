@@ -8,6 +8,7 @@ require "time"
 require "timeout"
 require_relative "../lib/opencode_harness"
 require_relative "../lib/generation_filesystem"
+require_relative "../lib/opencode_transcript_capture"
 
 # Runs as llmtest. A fresh loopback-only stock OpenCode server plus `run --attach`
 # allows a read-only native event subscriber to retain retry waits (which `run
@@ -205,9 +206,12 @@ class OpenCodeObservationRunner
       "--format", "json", "--thinking", "--auto", "--agent", "build", "--model", @spec.fetch("model"),
       "--variant", @spec.fetch("effort"), "--title", @spec.fetch("id"), @spec.fetch("instruction"))
     started = Time.now
-    child = Process.spawn(@env, "timeout", "--kill-after=30s", "#{@spec.fetch('timeout_seconds')}s", *argv,
-      chdir: @workspace, in: File::NULL, out: $stdout, err: $stderr)
-    _, status = Process.wait2(child)
+    @transcript = OpenCodeTranscriptCapture.new(directory: File.dirname(@state), workspace: @workspace, live_output: $stdout)
+    status = @transcript.run do |stream|
+      child = Process.spawn(@env, "timeout", "--kill-after=30s", "#{@spec.fetch('timeout_seconds')}s", *argv,
+        chdir: @workspace, in: File::NULL, out: stream, err: stream)
+      Process.wait2(child).last
+    end
     finished = Time.now
     receipt = { "exit_status" => status.exitstatus, "term_signal" => status.termsig,
       "timeout_seconds" => @spec.fetch("timeout_seconds"), "generation_started_at" => started.utc.iso8601(6),
@@ -254,6 +258,7 @@ class OpenCodeObservationRunner
       end
     end
     @server_log&.close
+    @transcript&.publish
     # Publish audit bookkeeping only after the agent/server have stopped, just
     # like instruction/timing records in the native harnesses. During generation
     # the workspace contains only the sequential input and ordinary output log.
@@ -276,6 +281,7 @@ class OpenCodeObservationRunner
     # and node_modules again for every observation. Failed collections stay put.
     if @collected && @state.match?(%r{\A/tmp/opencode-observation-[^/]+/private\z}) && !File.symlink?(@state)
       FileUtils.remove_entry_secure(@state)
+      @transcript&.discard
     end
   end
 end

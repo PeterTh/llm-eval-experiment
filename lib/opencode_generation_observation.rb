@@ -5,6 +5,7 @@ require_relative "experiment_selection"
 require_relative "opencode_generation_termination"
 require_relative "opencode_generation_recovery"
 require_relative "generation_filesystem"
+require_relative "opencode_transcript_capture"
 
 # Static admission and exact accounting from native per-request step-finish
 # counters, including compaction. Never run or grade the generated program here.
@@ -45,6 +46,10 @@ module OpenCodeGenerationObservation
       paths[OpenCodeGenerationTermination::FILENAME] = File.join(directory, OpenCodeGenerationTermination::FILENAME)
     end
     paths.each { |name, path| raise Invalid, "Missing #{name}" unless File.file?(path) && !File.zero?(path) }
+    transcript_capture = OpenCodeTranscriptCapture.read(directory)
+    if transcript_capture
+      paths[OpenCodeTranscriptCapture::FILENAME] = File.join(directory, OpenCodeTranscriptCapture::FILENAME)
+    end
     evidence, session, process = %w[opencode-config.txt opencode-session.txt process-status.txt].map { |name| JSON.parse(File.read(paths.fetch(name))) }
     native_process = JSON.parse(File.read(paths.fetch("opencode-process.txt"))) unless interrupted
     raise Invalid, "Generation budget differs" unless [process, native_process].compact.all? { |record| record["timeout_seconds"] == timeout_seconds }
@@ -168,6 +173,7 @@ module OpenCodeGenerationObservation
       "sha256" => paths.transform_values { |path| Digest::SHA256.file(path).hexdigest } }
     report["output_token_policy"] = output_policy if output_policy
     report["filesystem_isolation"] = filesystem if filesystem
+    report["transcript_capture"] = transcript_capture if transcript_capture
     report["event_collection_recovery"] = recovery.reject { |key, _| key == "steps" } if recovery
     if baseline
       %w[model reasoning_effort version tools resolved_model].each do |key|

@@ -96,4 +96,19 @@ class OpenCodeTranscriptCaptureTest < Minitest::Test
     assert_raises(Errno::EEXIST) { capture.run { |stream| stream.write("replacement") } }
     assert_equal "first", File.read(File.join(@protected, "opencode-cli.txt"))
   end
+
+  def test_published_evidence_is_readable_by_the_separate_controller_account
+    previous_umask = File.umask(0077)
+    capture = OpenCodeTranscriptCapture.new(directory: @protected, workspace: @workspace, live_output: StringIO.new)
+    capture.run { |stream| stream.write("native stream\n") }
+    assert_equal 0600, File.stat(File.join(@protected, "opencode-cli.txt")).mode & 0777
+    capture.publish
+    %w[output.txt opencode-transcript.txt].each do |name|
+      assert_equal 0644, File.stat(File.join(@workspace, name)).mode & 0777
+    end
+    assert_equal 0600, File.stat(File.join(@protected, "opencode-cli.txt")).mode & 0777
+    assert OpenCodeTranscriptCapture.read(@workspace).fetch("restored")
+  ensure
+    File.umask(previous_umask) if previous_umask
+  end
 end

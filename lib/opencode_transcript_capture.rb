@@ -99,6 +99,10 @@ class OpenCodeTranscriptCapture
       file.binmode
       yield file
       file.flush
+      # Tempfile defaults to 0600. Published evidence must be readable by the
+      # separate campaign-controller account, just like other native metadata.
+      # Only the protected capture/collision copies remain private (0600).
+      file.chmod(0644)
       File.rename(file.path, target)
     end
   end

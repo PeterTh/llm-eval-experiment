@@ -5,7 +5,7 @@ require "open3"
 # Never use this to clear an account before the first invocation: it might belong
 # to an unrelated interactive session. The caller must check that it is idle.
 class GenerationCleanup
-  WAIT_SECONDS = 2.0
+  WAIT_SECONDS = 5.0
   POLL_SECONDS = 0.1
 
   def initialize(user: "llmtest", runner: Open3.method(:capture2e),

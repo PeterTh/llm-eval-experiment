@@ -146,7 +146,7 @@ Both retain the existing single-agent restrictions and production task budget.
 
 After each harness invocation, the supervisor verifies that the reserved evaluation
 account has no processes left. Any survivors are sent SIGKILL as that account,
-with at most two seconds of polling for their disappearance. An already-empty
+with at most five seconds of polling for their disappearance. An already-empty
 account incurs no wait. Persistent processes (including zombies) stop the campaign
 with PID/state diagnostics. This cleanup runs outside generation timing and is
 recorded under `cleanup/`; the pre-launch idle check never kills unrelated sessions.

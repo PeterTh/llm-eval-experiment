@@ -52,10 +52,19 @@ class GenerationCleanupTest < Minitest::Test
     assert_empty @sleeps
   end
 
+  def test_slow_process_reaping_can_finish_within_the_short_cleanup_bound
+    @listings = Array.new(32, "111\n") + [""]
+    report = @cleanup.verify!
+    assert report.fetch("verified_empty")
+    assert_in_delta 3.1, report.fetch("elapsed_seconds"), 0.000001
+    assert_equal 5.0, report.fetch("wait_limit_seconds")
+    assert_equal 1, report.fetch("signal_attempts").size
+  end
+
   def test_signal_success_does_not_hide_a_persistent_process_or_zombie
     @listings = ["111\n"]
     error = assert_raises(RuntimeError) { @cleanup.verify! }
-    assert_in_delta 2.0, @now, 0.000001
+    assert_in_delta 5.0, @now, 0.000001
     assert_match "111", error.message
     assert_match "Z mpirun", error.message
     assert_equal 1, @commands.count { |c| c.first == "su" }
@@ -67,7 +76,7 @@ class GenerationCleanupTest < Minitest::Test
     error = assert_raises(RuntimeError) { @cleanup.verify! }
     assert_match '"exit_status"=>1', error.message
     assert_match "No such process", error.message
-    assert_in_delta 2.0, @now, 0.000001
+    assert_in_delta 5.0, @now, 0.000001
   end
 
   def test_process_exit_racing_signal_is_safe_if_the_account_is_verified_empty

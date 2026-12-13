@@ -230,4 +230,22 @@ class NativeFullArrayValidationTest < Minitest::Test
     end
     assert Native.compatible_methods?(Native.methods, binary_sha256: binary)
   end
+
+  def test_corrected_ember_adapter_preserves_original_and_unaffected_observations
+    old = Native::PRE_EMBER_CORRECTED_CHOLESKY_METHOD
+    %w[unaffected a261b7a2ef267cd574a344ca666c78ed391103d852318a2105bd6b8cd628a074
+      5b471ff955d3c774a1adc312adad47f0b6aa68b7bad2b5208047920dd16f44ed].each do |binary|
+      assert Native.compatible_methods?(old, binary_sha256: binary)
+    end
+    old.each_key do |name|
+      refute Native.compatible_methods?(old.merge(name => 'unknown'), binary_sha256: 'unaffected')
+    end
+    binary = '8825960477b990be9216e39a7befb1daeb09f480d0dbd173ebeb4289f2320b2f'
+    [Native::PRE_STREAMED_OPTIONS_METHOD, Native::PRE_STREAMED_HALO_SLABS_METHOD,
+      Native::PRE_REGISTER_COUNT_OPTIONS_METHOD, Native::PRE_GPT62_HELPERS_METHOD,
+      Native::PRE_ROOT_STREAMS_METHOD, Native::PRE_EMBER_ROOT_ROWS_METHOD, old].each do |method|
+      refute Native.compatible_methods?(method, binary_sha256: binary)
+    end
+    assert Native.compatible_methods?(Native.methods, binary_sha256: binary)
+  end
 end

@@ -42,3 +42,28 @@ the existing `1e-5` absolute tolerance, with maximum error
 the actual MPI observation took 5.05 seconds. There was no compilation,
 program modification or performance benchmarking. Compact pilot evidence and
 the source-bound disassembly are retained with the Ember campaign.
+
+## Timing-corrected executable
+
+The timing-only source commit `355bac073e2883ecc78283a8b25b6f05f3196041`
+retains the same streamed output loop in source blob
+`dc17ecd43603487ea871ab0ba79b7fcb6e0e82b1`. Its rebuilt ELF is
+`8825960477b990be9216e39a7befb1daeb09f480d0dbd173ebeb4289f2320b2f`.
+Static inspection locates the equivalent observation point at `main+0x3331`
+(`0xcb31`, with `main` at `0x9800`). The instruction bytes and registers remain
+`49 01 c2`, receive-buffer base `r9`, row byte offset `rax`, and width `rdi`.
+The root-only branch follows the existing `MPI_Gatherv`; the original row loop
+then hashes and reports those same values.
+
+A separate exact-binary entry supports this executable without broadening the
+original adapter. Shape, helper, instruction, root, row-count, ordering, hash,
+and numerical checks are unchanged. The prior method remains valid for the
+original and all previously supported binaries, but cannot certify this newly
+built executable. Compilation and disassembly evidence are retained in the
+campaign's `corrected-observer-binding` directory; builds stay on the local SSD.
+
+The corrected-binary pilot captured all 513 rows (263,169 values), with no
+mismatches at the unchanged `1e-5` tolerance and maximum absolute error
+`4.618527782440651e-14`. It took 7.44 seconds including reference observation.
+No source or executable bytes were changed by the observer, and no performance
+benchmark was run. Evidence is retained in `corrected-observer-pilot`.

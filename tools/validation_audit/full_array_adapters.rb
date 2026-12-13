@@ -100,6 +100,11 @@ module ValidationAudit
         'location' => 'main+0x2c8c', 'abi' => 'register_offset_count',
         'start_register' => 'r9', 'offset_register' => 'rax', 'count_register' => 'rdi',
         'name' => 'CholeskyOutputRow', 'instruction_hex' => '4901c2',
+        'assembly' => 'cholesky_root_individual_rows' },
+      '8825960477b990be9216e39a7befb1daeb09f480d0dbd173ebeb4289f2320b2f' => {
+        'location' => 'main+0x3331', 'abi' => 'register_offset_count',
+        'start_register' => 'r9', 'offset_register' => 'rax', 'count_register' => 'rdi',
+        'name' => 'CholeskyOutputRow', 'instruction_hex' => '4901c2',
         'assembly' => 'cholesky_root_individual_rows' }
     }.freeze
     # nvcc embeds its process ID in a non-allocated .strtab FILE symbol. For

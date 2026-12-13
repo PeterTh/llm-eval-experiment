@@ -49,6 +49,12 @@ module ValidationAudit
       'full_array_capture.rb' => '7f69a1a39a92340b288f875aefd736d386a5d21865e39f95aa0541e463653c05',
       'full_array_adapters.rb' => '5e12aaf63b833aeec0061623fec31adf6984122ceed02ee4584c771968c23390'
     ).freeze
+    PRE_EMBER_CORRECTED_CHOLESKY_METHOD = PRE_EMBER_ROOT_ROWS_METHOD.merge(
+      'native_full_array_validation.rb' => '461b9493a759437b881fece3bafe74aef91f77e23bd1fc7b60256a5537316231',
+      'full_array_capture.rb' => '0bd6fafad52d525c3c9fc98f4f1dc1f80777f0d1185649e5af02087de769f429',
+      'full_array_observer.py' => '8dae279a4282d7856779d04db13a39822997850f6c451af145e2fafceabefdc6',
+      'full_array_adapters.rb' => 'eedfbe69c9f0c17c3e3465b23d72e6549df22950703736012f2eb95a624be901'
+    ).freeze
     module_function
 
     def definition(benchmark)
@@ -66,6 +72,8 @@ module ValidationAudit
 
     def compatible_methods?(recorded, binary_sha256:)
       return true if recorded == methods
+      return false if binary_sha256 == '8825960477b990be9216e39a7befb1daeb09f480d0dbd173ebeb4289f2320b2f'
+      return true if recorded == PRE_EMBER_CORRECTED_CHOLESKY_METHOD
       return false if binary_sha256 == 'a261b7a2ef267cd574a344ca666c78ed391103d852318a2105bd6b8cd628a074'
       return true if recorded == PRE_EMBER_ROOT_ROWS_METHOD
       return false if %w[5b471ff955d3c774a1adc312adad47f0b6aa68b7bad2b5208047920dd16f44ed

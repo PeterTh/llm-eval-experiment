@@ -44,6 +44,11 @@ module ValidationAudit
       'full_array_observer.py' => 'f10c7cf0a973a76d53abbe12f3fc333b6b45e1a418630315ec50f1e8393edc74',
       'full_array_adapters.rb' => '240a6913fbe5818c8290b960e132eb3d425ee8c440362c5e0aea4f9625b36d9b'
     ).freeze
+    PRE_EMBER_ROOT_ROWS_METHOD = PRE_ROOT_STREAMS_METHOD.merge(
+      'native_full_array_validation.rb' => '0d256df7d9fb6dafcdb531f95c36114b9ab8c781c5209625f9bf47fd22cbdd02',
+      'full_array_capture.rb' => '7f69a1a39a92340b288f875aefd736d386a5d21865e39f95aa0541e463653c05',
+      'full_array_adapters.rb' => '5e12aaf63b833aeec0061623fec31adf6984122ceed02ee4584c771968c23390'
+    ).freeze
     module_function
 
     def definition(benchmark)
@@ -61,6 +66,8 @@ module ValidationAudit
 
     def compatible_methods?(recorded, binary_sha256:)
       return true if recorded == methods
+      return false if binary_sha256 == 'a261b7a2ef267cd574a344ca666c78ed391103d852318a2105bd6b8cd628a074'
+      return true if recorded == PRE_EMBER_ROOT_ROWS_METHOD
       return false if %w[5b471ff955d3c774a1adc312adad47f0b6aa68b7bad2b5208047920dd16f44ed
         dc81d125d0757eb30e806f30a1fe2ea22e5ec67f93f1e4d270c2acfd111fc5ff
         3852a7656f9bebb362f08e15fa4beafd1548b0bf476756cac02a02883b4fda25].include?(binary_sha256)

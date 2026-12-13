@@ -135,7 +135,8 @@ class FullArrayAdaptersTest < Minitest::Test
     cases = {
       '5b471ff955d3c774a1adc312adad47f0b6aa68b7bad2b5208047920dd16f44ed' => %w[-v -r -n 513],
       'dc81d125d0757eb30e806f30a1fe2ea22e5ec67f93f1e4d270c2acfd111fc5ff' => %w[-v -r -x 65 -y 61 -z 67 -i 21],
-      '3852a7656f9bebb362f08e15fa4beafd1548b0bf476756cac02a02883b4fda25' => %w[-v -r -n 33 -i 513]
+      '3852a7656f9bebb362f08e15fa4beafd1548b0bf476756cac02a02883b4fda25' => %w[-v -r -n 33 -i 513],
+      'a261b7a2ef267cd574a344ca666c78ed391103d852318a2105bd6b8cd628a074' => %w[-v -r -n 513]
     }
     cases.each do |binary, args|
       spec = ADAPTER::BINARIES.fetch(binary)

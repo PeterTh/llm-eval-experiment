@@ -55,6 +55,9 @@ class FullArrayObserverRegistersTest < Minitest::Test
       assert rows[0]["sha256"] == hashlib.sha256(payload).hexdigest()
       stopped, rows, errors, data = capture(dict(base, abi="register_bounds", end_register="rax"))
       assert not stopped and not errors and data == payload
+      offset_entry = dict(base, abi="register_offset_count", offset_register="rax")
+      stopped, rows, errors, data = capture(offset_entry, {"r8": 0x0f00, "rax": 0x100})
+      assert not stopped and not errors and data == payload and rows[0]["elements"] == 3
       stopped, rows, errors, data = capture(base, {"rdx": 0})
       assert not stopped and not errors and data == b"" and rows[0]["elements"] == 0
       frame_entry = dict(base, abi="frame_pointer_count", start_frame_offset=-0x1b8, count_frame_offset=-0x1b0)
@@ -80,16 +83,21 @@ class FullArrayObserverRegistersTest < Minitest::Test
           (dict(frame_entry, count_frame_offset=-0x1b1), {}),
           (dict(frame_entry, count_frame_offset="-432"), {}),
           (dict(frame_entry, count_frame_offset=False), {}),
+          (dict(offset_entry, offset_register="rip"), {}),
+          (offset_entry, {"rax": -1}),
+          (offset_entry, {"r8": -1, "rax": 0}),
+          (offset_entry, {"rax": 2**64}),
+          (offset_entry, {"r8": 2**64 - 1, "rax": 1}),
       ]
       for entry, updates in invalid:
           stopped, rows, errors, data = capture(entry, updates)
           assert stopped and errors and not rows and data is None
       assert payload == struct.pack("<ddd", 1.25, 2.5, -3.0) and code_bytes == bytes.fromhex("f30f1efa")
-      print(json.dumps({"positive_cases": 5, "rejected_cases": len(invalid) + 1, "memory_writes": 0}))
+      print(json.dumps({"positive_cases": 6, "rejected_cases": len(invalid) + 1, "memory_writes": 0}))
     PYTHON
     path = File.expand_path('../tools/validation_audit/full_array_observer.py', __dir__)
     out, err, status = Open3.capture3('python3', '-c', script, path)
     assert status.success?, "#{out}\n#{err}"
-    assert_equal({ 'positive_cases' => 5, 'rejected_cases' => 13, 'memory_writes' => 0 }, JSON.parse(out))
+    assert_equal({ 'positive_cases' => 6, 'rejected_cases' => 18, 'memory_writes' => 0 }, JSON.parse(out))
   end
 end

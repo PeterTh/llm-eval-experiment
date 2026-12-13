@@ -150,6 +150,10 @@ module ValidationAudit
             raise 'Unexpected streamed topology' unless backend == 'mpi'
             assemble_root_stream(fragments, local, name: 'CholeskyL', fragment_name: 'CholeskyRowStripe',
               counts: [513 * 64] * 8 + [513])
+          when 'cholesky_root_individual_rows'
+            raise 'Unexpected streamed topology' unless backend == 'mpi'
+            assemble_root_stream(fragments, local, name: 'CholeskyL', fragment_name: 'CholeskyOutputRow',
+              counts: [513] * 513)
           when 'stencil_root_output_blocks'
             raise 'Unexpected streamed topology' unless backend == 'hybrid'
             assemble_root_stream(fragments, local, name: 'Grid', fragment_name: 'GridOutputBlock',

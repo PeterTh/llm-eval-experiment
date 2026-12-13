@@ -91,13 +91,20 @@ class ArrayBoundary(gdb.Breakpoint):
                 start, count = [struct.unpack("<Q", bytes(inferior.read_memory(
                     register("rbp") + offset, 8)))[0] for offset in offsets]
                 length = count * self.width
-            elif abi in ("register_bounds", "register_count"):
+            elif abi in ("register_bounds", "register_count", "register_offset_count"):
                 valid = {"rax", "rbx", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"}
                 limit_key = "end_register" if abi == "register_bounds" else "count_register"
                 if not {self.entry["start_register"], self.entry[limit_key]} <= valid:
                     raise RuntimeError("Unsupported pointer registers")
                 start = register(self.entry["start_register"])
                 limit = register(self.entry[limit_key])
+                if abi == "register_offset_count":
+                    if self.entry["offset_register"] not in valid:
+                        raise RuntimeError("Unsupported pointer offset register")
+                    offset = register(self.entry["offset_register"])
+                    if not (0 <= start < 2**64 and 0 <= offset < 2**64 and start + offset < 2**64):
+                        raise RuntimeError("Invalid pointer offset")
+                    start += offset
                 length = limit - start if abi == "register_bounds" else limit * self.width
             else:
                 raise RuntimeError("Unsupported array ABI")

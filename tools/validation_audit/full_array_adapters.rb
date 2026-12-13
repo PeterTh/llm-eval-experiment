@@ -95,7 +95,12 @@ module ValidationAudit
         'location' => '_Z23printDistributedResultsRK5WorldiPKiiP19ompi_communicator_t+0x5d9',
         'abi' => 'register_count', 'start_register' => 'r10', 'count_register' => 'rdx',
         'name' => 'EnergyRowSegment', 'instruction_hex' => '4c89d1',
-        'assembly' => 'unstructured_root_row_segments' }
+        'assembly' => 'unstructured_root_row_segments' },
+      'a261b7a2ef267cd574a344ca666c78ed391103d852318a2105bd6b8cd628a074' => {
+        'location' => 'main+0x2c8c', 'abi' => 'register_offset_count',
+        'start_register' => 'r9', 'offset_register' => 'rax', 'count_register' => 'rdi',
+        'name' => 'CholeskyOutputRow', 'instruction_hex' => '4901c2',
+        'assembly' => 'cholesky_root_individual_rows' }
     }.freeze
     # nvcc embeds its process ID in a non-allocated .strtab FILE symbol. For
     # this inspected ELF only, normalize those eight ASCII hex digits in a
@@ -151,7 +156,7 @@ module ValidationAudit
             %w[-v -r -x 65 -y 61 -z 67 -i 21]
           when 'black_scholes_contiguous_rank_blocks', 'black_scholes_hybrid_rank_blocks'
             %w[-v -r -n 10003]
-          when 'cholesky_root_row_stripes'
+          when 'cholesky_root_row_stripes', 'cholesky_root_individual_rows'
             %w[-v -r -n 513]
           when 'unstructured_root_row_segments'
             %w[-v -r -n 33 -i 513]

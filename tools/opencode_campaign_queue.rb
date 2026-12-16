@@ -11,7 +11,8 @@ require_relative "../lib/generation_priority"
 class OpenCodeCampaignQueue
   PROFILES = %w[deepseek-v4.1-flash-oc-high minimax-m3.1-flash-oc-medium].freeze
   PROFILE_PAIRS = [PROFILES, %w[claude-haiku-5.5-oc-medium beam-1.0-oc-medium].freeze].freeze
-  PROFILE_ORDERS = [*PROFILE_PAIRS, %w[glm-5.3-oc-high].freeze, %w[muse-ember-1.1-oc-medium].freeze].freeze
+  PROFILE_ORDERS = [*PROFILE_PAIRS, %w[glm-5.3-oc-high].freeze, %w[muse-ember-1.1-oc-medium].freeze,
+    %w[deepseek-v4.1-flash-1214-oc-high].freeze].freeze
 
   def initialize(root)
     @root = File.realpath(root)

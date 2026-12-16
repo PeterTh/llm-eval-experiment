@@ -254,7 +254,10 @@ class GenerationCampaign
   def wait_for_go_access!(id, phase:)
     return unless @manifest["opencode_access"] == "opencode-go"
     raise "Go balance fallback must be confirmed disabled" unless @manifest["go_balance_fallback_disabled"] == true
-    model = @manifest.fetch("models").fetch(id.split("_")[1]).fetch("model")
+    name = id.split("_")[1]
+    profile = OpenCodeHarness.live_profile(name)
+    model = @manifest.fetch("models").fetch(name).fetch("model")
+    raise "Unexpected Go route" unless profile["model"] == model && profile["access"] == "opencode-go"
     FileUtils.mkdir_p(File.join(@root, "quota"))
     loop do
       check_stop!

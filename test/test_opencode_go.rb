@@ -11,7 +11,8 @@ class OpenCodeGoTest < Minitest::Test
     @auth = File.join(@tmp, "auth.json")
     File.write(@auth, JSON.generate({ "opencode-go" => { "type" => "api", "key" => "fixture-only" } }), perm: 0600)
     @usage = %w[rolling weekly monthly].to_h { |name| [name, { "status" => "ok", "percent" => 0, "resetsAt" => "2026-10-20T00:00:00Z" }] }
-    @models = %w[deepseek-v4.1-flash minimax-m3.1-flash-free claude-haiku-5-5 beam-free glm-5.3].map { |id| { "id" => id } }
+    @models = %w[minimax-m3.1-flash-free claude-haiku-5-5 beam-free glm-5.3].map { |id| { "id" => id } }
+    @models << flash_1214
     @requester = ->(path) { path.end_with?("/usage") ? { "usage" => @usage } : { "data" => @models } }
   end
 
@@ -21,6 +22,39 @@ class OpenCodeGoTest < Minitest::Test
 
   def check(model = "opencode-go/deepseek-v4.1-flash")
     OpenCodeGo.check(auth_file: @auth, model: model, requester: @requester, now: Time.utc(2026, 10, 19))
+  end
+
+  def flash_1214
+    { "id" => "deepseek-v4.1-flash", "canonical_id" => "deepseek/deepseek-v4.1-flash-1214",
+      "release_date" => "2026-12-14", "recommended_api" => "chat-completions",
+      "api" => { "chat-completions" => { "base_url" => "https://opencode.ai/inference/go/openai/v1",
+        "sdk" => { "aisdk" => "@ai-sdk/openai-compatible" } } },
+      "limit" => { "context" => 1_000_000, "output" => 384_000 },
+      "capabilities" => { "tools" => { "supported" => true }, "reasoning" => { "effort" => %w[low high max] } } }
+  end
+
+  def test_flash_admission_records_1214_and_rejects_route_drift_or_fast_fallback
+    assert_equal flash_1214.slice("id", "canonical_id", "release_date", "recommended_api", "limit"), check.fetch("catalog")
+    refute check.fetch("free_only")
+    @models << flash_1214
+    assert_raises(OpenCodeGo::Invalid) { check }
+    @models.pop
+    [
+      ->(m) { m["canonical_id"] = "deepseek/deepseek-v4.1-flash-1017" },
+      ->(m) { m["id"] = "deepseek-v4.1-flash-fast" },
+      ->(m) { m.delete("release_date") },
+      ->(m) { m["recommended_api"] = "responses" },
+      ->(m) { m["api"]["chat-completions"]["sdk"]["aisdk"] = "@ai-sdk/openai" },
+      ->(m) { m["api"]["chat-completions"]["base_url"] = "https://example.invalid" },
+      ->(m) { m["limit"]["context"] = 128_000 },
+      ->(m) { m["limit"]["output"] = 32_000 },
+      ->(m) { m["capabilities"]["reasoning"]["effort"] = %w[low max] },
+      ->(m) { m["capabilities"]["tools"]["supported"] = false }
+    ].each do |change|
+      @models[-1] = flash_1214
+      change.call(@models.last)
+      assert_raises(OpenCodeGo::Invalid) { check }
+    end
   end
 
   def test_low_quota_allows_paid_model_without_exposing_key
@@ -117,10 +151,10 @@ class OpenCodeGoTest < Minitest::Test
   end
 
   def quota_campaign(stop_files: [], yield_at: nil)
-    id = "black-scholes_deepseek-v4.1-flash-oc-high_omp_r1"
+    id = "black-scholes_deepseek-v4.1-flash-1214-oc-high_omp_r1"
     manifest = { "harness" => "opencode", "campaign_id" => "20261019-000000", "expected_runs" => 1,
       "persistent_results" => File.join(@tmp, "results"), "preflight_ids" => [id],
-      "models" => { "deepseek-v4.1-flash-oc-high" => { "model" => "opencode-go/deepseek-v4.1-flash" } },
+      "models" => { "deepseek-v4.1-flash-1214-oc-high" => { "model" => "opencode-go/deepseek-v4.1-flash" } },
       "opencode_access" => "opencode-go", "go_balance_fallback_disabled" => true }
     FileUtils.mkdir_p(manifest.fetch("persistent_results"))
     File.write(File.join(@tmp, "campaign.json"), JSON.generate(manifest))
@@ -261,6 +295,15 @@ class OpenCodeGoTest < Minitest::Test
     queue.run
     assert_equal %w[glm-5.3-oc-high], queue.launched
     assert_equal "complete", JSON.parse(File.read(File.join(@tmp, "progress.json"))).fetch("status")
+  end
+
+  def test_flash_1214_is_an_independent_single_campaign_with_no_quota_fallback
+    queue = make_queue(%w[deepseek-v4.1-flash-1214-oc-high])
+    queue.pause_first = true
+    capture_io { queue.run }
+    assert_equal %w[deepseek-v4.1-flash-1214-oc-high], queue.launched
+    assert_equal "quota_paused", JSON.parse(File.read(File.join(@tmp, "progress.json"))).fetch("status")
+    refute File.exist?(File.join(@tmp, "quota-handoff.json"))
   end
 
   def test_single_glm_campaign_yields_quota_without_launching_an_alternative_or_holding_host

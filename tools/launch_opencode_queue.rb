@@ -9,7 +9,9 @@ require_relative "opencode_campaign_queue"
 
 # Launch only a declared, prepared campaign/order. The frozen controller owns generation;
 # this wrapper creates provenance and a low-frequency status timer, not an agent.
-abort "usage: launch_opencode_queue.rb CAMPAIGN [FREE_CAMPAIGN] SETUP_DIRECTORY" unless [2, 3].include?(ARGV.size)
+passive_monitor = ARGV.first == "--passive-monitor"
+ARGV.shift if passive_monitor
+abort "usage: launch_opencode_queue.rb [--passive-monitor] CAMPAIGN [FREE_CAMPAIGN] SETUP_DIRECTORY" unless [2, 3].include?(ARGV.size)
 paths = ARGV[0...-1].map { |path| File.realpath(path) }
 setup = File.realpath(ARGV.last)
 manifests = paths.map { |path| JSON.parse(File.read(File.join(path, "campaign.json"))) }
@@ -45,6 +47,11 @@ paths.zip(manifests, order).each do |path, manifest, profile|
     raise "Setup method changed: #{relative}" unless manifest.fetch("files").fetch(relative) == sha
   end
   evidence = check.fetch("profiles").fetch(profile)
+  approved = OpenCodeHarness.live_profile(profile)
+  if (contract = approved["catalog_contract"])
+    raise "Frozen catalog contract differs" unless manifest["go_catalog_contract"] == contract
+    raise "Setup model identity differs" unless evidence.dig("access", "catalog", "canonical_id") == contract.fetch("canonical_id")
+  end
   raise "Isolation preflight differs" unless evidence.dig("isolation", "filesystem_isolation", "policy") == GenerationFilesystem::POLICY
   raise "Wrong preflight route" unless evidence.dig("isolation", "model") == manifest.fetch("models").fetch(profile).fetch("model")
   paused = manifest.fetch("paused_campaign").fetch("path")
@@ -67,6 +74,7 @@ queue = { "created_at" => Time.now.utc.iso8601, "campaigns" => paths, "profiles"
   "schedule" => paths.size == 1 ? "Single approved campaign; pause and release host at a quota boundary. No alternate model. All generation serial; no native evaluation overlaps it." : "First campaign, then the free campaign; yield early at a subscription-quota boundary and return to unfinished first-campaign work. All generation serial; no native evaluation overlaps it.",
   "go_balance_fallback_disabled" => true, "operator_confirmation" => "Use balance off, previously confirmed by the user; this campaign does not change billing settings.",
   "free_model_substitution_allowed" => false, "fable" => manifests.first.fetch("paused_campaign") }
+queue["monitor_note"] = "Passive progress/exit monitoring; no status timer. Inspect the initial production pilots." if passive_monitor
 if paths.size == 1 && manifests.first.fetch("paused_campaign")["state"] != "complete"
   queue["yield_at"] = manifests.first.fetch("paused_campaign").fetch("resume_not_before")
   raise "Priority campaign is already due; reassess order before launching" unless Time.iso8601(queue.fetch("yield_at")) > Time.now
@@ -93,8 +101,10 @@ receipt = { "launched_at" => Time.now.utc.iso8601, "unit" => unit, "queue_root" 
   "tests" => %w[runs assertions failures errors skips].zip(counts).to_h }
 File.write(File.join(root, "launch.json"), JSON.pretty_generate(receipt) + "\n")
 paths.each { |path| File.write(File.join(path, "launch.json"), JSON.pretty_generate(receipt) + "\n") }
-puts checked("systemd-run", "--user", "--unit=#{monitor}", "--description=Four-hour OpenCode Go experiment status",
-  "--on-active=4h", "--on-unit-active=4h", "--timer-property=AccuracySec=1min", "--property=Type=oneshot",
-  "--property=StandardOutput=append:#{root}/monitor.log", "--property=StandardError=append:#{root}/monitor.log",
-  "/usr/bin/ruby", runner, "status", root)
+unless passive_monitor
+  puts checked("systemd-run", "--user", "--unit=#{monitor}", "--description=Four-hour OpenCode Go experiment status",
+    "--on-active=4h", "--on-unit-active=4h", "--timer-property=AccuracySec=1min", "--property=Type=oneshot",
+    "--property=StandardOutput=append:#{root}/monitor.log", "--property=StandardError=append:#{root}/monitor.log",
+    "/usr/bin/ruby", runner, "status", root)
+end
 puts JSON.pretty_generate(receipt)

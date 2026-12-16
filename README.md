@@ -204,9 +204,9 @@ uses native `model_catalog_json`; metadata acquisition is outside task timing.
 
 OpenCode Go uses a separate, private subscription credential and requires operator
 confirmation that **Use balance is off**, with no paid-credit fallback. Its profiles
-are `deepseek-v4.1-flash-oc-high` (the middle supported effort; no medium is exposed),
+include `deepseek-v4.1-flash-1214-oc-high` (the middle supported effort; no medium is exposed),
 `minimax-m3.1-flash-oc-medium` (the free alias only),
-`claude-haiku-5.5-oc-medium`, `beam-1.0-oc-medium` (the free alias only), and
+`claude-haiku-5.5-oc-medium`, `beam-1.0-oc-medium` (the free alias only),
 `glm-5.3-oc-high` (the middle supported effort; no medium is exposed), and
 `muse-ember-1.1-oc-medium` (the free alias only). Prepare one with
 `--profile=PROFILE --go-balance-fallback-disabled`. MiniMax and Beam catalog entries
@@ -217,6 +217,14 @@ Admission checks its published identity, route, limits, medium support and zero
 pricing before each observation; an unavailable or changed free offer stops new
 launches without a paid substitute. Go's native edit/write tools serve the same local editing capability as
 the OpenAI adapter's apply-patch tool.
+
+DeepSeek V4.1 Flash 1214 uses the standard `opencode-go/deepseek-v4.1-flash`
+route, not Fast. The pinned client's display metadata is not the release
+identifier. Before each observation the Go catalog must identify the route as
+`deepseek/deepseek-v4.1-flash-1214`, released 2026-12-14, with the expected
+adapter, tools, high effort, 1,000,000 context and 384,000 output limits.
+The admission receipt retains that mapping. The October profile
+`deepseek-v4.1-flash-oc-high` is for historical analysis only.
 
 Haiku uses the stock Anthropic adapter's adaptive-thinking `effort` option;
 Ember uses OpenAI Responses `reasoningEffort`, and the other Go profiles use
@@ -237,14 +245,14 @@ separately. Exhausting the advertised allowance is a retained generation outcome
 not grounds for an automatic retry.
 
 `tools/opencode_campaign_queue.rb run QUEUE_ROOT` accepts a `queue.json` listing
-an approved order of prepared campaign paths in `campaigns`: DeepSeek then MiniMax,
-Haiku then Beam, GLM alone, or Ember alone, plus a passing
+an approved order of prepared campaign paths in `campaigns`: DeepSeek Flash 1214
+alone, Haiku then Beam, GLM alone, or Ember alone, plus a passing
 `regression-tests.log` in each campaign. It checks the four reusable pilots before
 continuing each campaign. Read-only Go admission checks run between observations,
 outside task timing: paid generation pauses at 95% of any quota window. The queue
 switches to the selected free campaign at that boundary, then resumes unfinished
 subscription-quota work. Completed observations and production pilots are reused.
-For a single GLM campaign, a quota boundary instead releases the host without
+For a single paid campaign, a quota boundary instead releases the host without
 launching another model. An optional `yield_at` gives priority work the next
 observation boundary, without terminating the current task.
 The free alias must still be available; no paid replacement is selected. A `STOP`
@@ -254,7 +262,7 @@ a monitor timer records status but does not itself notify an assistant. Generati
 is serial. Queue order covers generation only; an operator-requested full
 evaluation and publication takes precedence over starting the next campaign.
 
-`tools/launch_opencode_queue.rb CAMPAIGN [FREE_CAMPAIGN] SETUP_DIRECTORY`
+`tools/launch_opencode_queue.rb [--passive-monitor] CAMPAIGN [FREE_CAMPAIGN] SETUP_DIRECTORY`
 records and launches an approved order after checking its frozen method, passing
 regressions, no-inference isolation/hardware checks and suspended Fable state.
 The setup directory contains `setup-check.json` and `regression-tests.log`.
@@ -265,6 +273,8 @@ When Fable is suspended, the single-campaign launcher sets `yield_at` to its
 preserved weekly reset. A verified completed Fable campaign has no pending reset.
 The queue holds the shared native-performance lock for its lifetime. The launched
 four-hour timer records progress; it does not notify an assistant by itself.
+Pass `--passive-monitor` to omit the status timer when directly watching the
+controller's progress file and process lifetime.
 
 The stock `serve` and `run --attach` commands use a fresh authenticated loopback
 server for each observation. A read-only subscriber retains native retry-status

@@ -5,7 +5,8 @@ require "fileutils"
 module OpenCodeFixture
   def opencode_fixture(directory, timeout: false, model: "openai/gpt-6.1-sol", advertised_output: false)
     FileUtils.mkdir_p(directory)
-    effort = OpenCodeHarness::CAMPAIGN_PROFILES.values.find { |profile| profile["model"] == model }.fetch("reasoning_effort")
+    profile = OpenCodeHarness.route_profile(model)
+    effort = profile.fetch("reasoning_effort")
     provider, model_id = model.split("/", 2)
     config = OpenCodeHarness.config(model: model, effort: effort)
     tools = model.start_with?("opencode-go/") ? %w[bash edit glob grep invalid read skill todowrite write] : %w[apply_patch bash glob grep invalid read skill todowrite]
@@ -21,7 +22,6 @@ module OpenCodeFixture
     if OpenCodeHarness.output_token_policy(model)
       @evidence["resolved_model"]["limit"] = { "context" => 1_000_000, "output" => OpenCodeHarness::GO_OUTPUT_TOKEN_LIMITS.fetch(model) }
     end
-    profile = OpenCodeHarness::CAMPAIGN_PROFILES.values.find { |entry| entry["model"] == model }
     if (contract = profile["catalog_contract"])
       @evidence["resolved_model"]["api"] = { "npm" => contract.fetch("sdk"), "url" => contract.fetch("base_url") }
       @evidence["resolved_model"]["limit"] = contract.slice("context", "output")

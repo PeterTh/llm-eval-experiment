@@ -44,7 +44,7 @@ OptionParser.new do |options|
   options.on("--runtime-parent=PATH", "Existing local scratch directory for the frozen executable/runtime") { |value| runtime_parent = File.realpath(value) }
 end.parse!
 raise "Unexpected arguments: #{ARGV.join(' ')}" unless ARGV.empty?
-profile = OpenCodeHarness.campaign_profile(profile_name)
+profile = OpenCodeHarness.live_profile(profile_name)
 go_access = profile["access"] == "opencode-go"
 raise "Confirm that Go Use balance is off before preparing this campaign" if go_access && !go_balance_disabled
 repo = File.expand_path("..", __dir__)
@@ -182,6 +182,7 @@ manifest = { "schema_version" => 1, "campaign_id" => batch, "prepared_at" => Tim
   "accounting" => "Exact native per-request step-finish usage includes compaction; input includes cache, output includes reasoning. Observed scheduled retry waits are excluded from elapsed time; API-only time is unavailable.",
   "next_stages" => ["Commit original generated sources", "Established validation", "Luna/high static timing review of successful MPI/hybrid and all-backend QT; Sol 6.1 adjudication only when uncertain", "Single timing-only correction commit and affected validation", "Established-size scoped benchmarking with hourly checks", "New winner reviews, pricing, package and website integration"] }
 if go_access
+  manifest["go_catalog_contract"] = profile.fetch("catalog_contract") if profile["catalog_contract"]
   manifest["comparison"] = {
     "scope" => profile["native_batch"] ? "Same named model and effort in native Claude Code versus OpenCode via Go; provider route also changes." : "Additional model in the established OpenCode harness; not a native-harness comparison for this exact model.",
     "native_batch" => profile["native_batch"], "native_profile" => profile["native_profile"],

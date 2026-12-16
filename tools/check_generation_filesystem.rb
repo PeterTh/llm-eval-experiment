@@ -8,7 +8,7 @@ require "time"
 require_relative "opencode_observation"
 
 abort "Run as llmtest" unless Process.uid == Etc.getpwnam("llmtest").uid
-profile = OpenCodeHarness.campaign_profile(ARGV.fetch(1, "deepseek-v4.1-flash-oc-high"))
+profile = OpenCodeHarness.live_profile(ARGV.fetch(1, "deepseek-v4.1-flash-1214-oc-high"))
 root = Dir.mktmpdir("opencode-observation-filesystem-preflight-", "/tmp")
 workspace_root = File.join("/home/llmtest/evals", File.basename(root))
 workspace = File.join(workspace_root, "probe")

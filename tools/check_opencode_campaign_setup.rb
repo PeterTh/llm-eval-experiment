@@ -6,6 +6,7 @@ require "digest"
 require "time"
 require "shellwords"
 require_relative "../lib/opencode_harness"
+require_relative "../lib/opencode_go"
 require_relative "../lib/generation_filesystem"
 
 # Host-only, zero-inference setup evidence for an approved Go profile. Synthetic
@@ -13,7 +14,7 @@ require_relative "../lib/generation_filesystem"
 # records, never credentials or whole model catalogs.
 abort "usage: check_opencode_campaign_setup.rb PROFILE EXISTING_SETUP_DIRECTORY" unless ARGV.size == 2
 name, destination = ARGV
-profile = OpenCodeHarness.campaign_profile(name)
+profile = OpenCodeHarness.live_profile(name)
 raise "Not an approved Go profile" unless profile["access"] == "opencode-go"
 root = File.realpath(destination)
 repo = File.expand_path("..", __dir__)
@@ -64,6 +65,7 @@ catalog = JSON.parse(capture("curl", "--fail", "--silent", "--show-error", "--ma
 go_catalog = JSON.parse(capture("curl", "--fail", "--silent", "--show-error", "--max-time", "30", "https://opencode.ai/inference/go/v1/models"))
 go_model = go_catalog.fetch("data").find { |entry| entry["id"] == id }
 raise "Published model unavailable" unless go_model
+OpenCodeGo.verify_catalog!(go_model, profile)
 metadata = { "retrieved_at" => Time.now.utc.iso8601,
   "sources" => { "https://models.dev/api.json" => catalog.fetch("opencode-go").fetch("models").fetch(id),
     "https://opencode.ai/inference/go/v1/models" => go_model } }

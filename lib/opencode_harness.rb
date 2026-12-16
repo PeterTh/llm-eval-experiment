@@ -21,7 +21,17 @@ module OpenCodeHarness
     "deepseek-v4.1-flash-oc-high" => {
       "model" => "opencode-go/deepseek-v4.1-flash", "reasoning_effort" => "high",
       "label" => "DeepSeek V4.1 Flash OpenCode high", "slug" => "deepseek41-flash-opencode-high", "unit_slug" => "deepseek41-oc",
-      "access" => "opencode-go", "free_only" => false
+      "access" => "opencode-go", "free_only" => false, "historical_only" => true
+    }.freeze,
+    "deepseek-v4.1-flash-1214-oc-high" => {
+      "model" => "opencode-go/deepseek-v4.1-flash", "reasoning_effort" => "high",
+      "label" => "DeepSeek V4.1 Flash 1214 OpenCode high", "slug" => "deepseek41-flash-1214-opencode-high", "unit_slug" => "deepseek41-1214-oc",
+      "access" => "opencode-go", "free_only" => false,
+      "catalog_contract" => {
+        "canonical_id" => "deepseek/deepseek-v4.1-flash-1214", "release_date" => "2026-12-14",
+        "recommended_api" => "chat-completions", "base_url" => "https://opencode.ai/inference/go/openai/v1",
+        "sdk" => "@ai-sdk/openai-compatible", "context" => 1_000_000, "output" => 384_000
+      }.freeze
     }.freeze,
     "minimax-m3.1-flash-oc-medium" => {
       "model" => "opencode-go/minimax-m3.1-flash-free", "reasoning_effort" => "medium",
@@ -85,9 +95,23 @@ module OpenCodeHarness
     CAMPAIGN_PROFILES.fetch(name) { raise Invalid, "Unapproved OpenCode campaign profile: #{name}" }
   end
 
+  # A provider may roll a stable route forward. Preserve old profile names for
+  # offline analysis but never admit another generation under a retired name.
+  def live_profile(name)
+    profile = campaign_profile(name)
+    raise Invalid, "Historical OpenCode profile: #{name}" if profile["historical_only"]
+    profile
+  end
+
+  def route_profile(model)
+    matches = CAMPAIGN_PROFILES.values.select { |p| p["model"] == model && !p["historical_only"] }
+    raise Invalid, "Missing or ambiguous OpenCode model route: #{model}" unless matches.one?
+    matches.first
+  end
+
   def config(model:, effort:)
-    profile = CAMPAIGN_PROFILES.values.find { |entry| entry["model"] == model && entry["reasoning_effort"] == effort }
-    raise Invalid, "Unapproved OpenCode model/access route" unless profile
+    profile = route_profile(model)
+    raise Invalid, "Unapproved OpenCode model/access route" unless profile.fetch("reasoning_effort") == effort
     provider, model_id = model.split("/", 2)
     definition = profile["definition"] ? JSON.parse(File.read(File.join(__dir__, "opencode_models", profile.fetch("definition")))).fetch("config") : {}
     definition["options"] = reasoning_options(model, effort)
@@ -119,8 +143,7 @@ module OpenCodeHarness
       raise Invalid, "Haiku must use the stock Anthropic adapter" unless resolved.dig("api", "npm") == "@ai-sdk/anthropic"
       raise Invalid, "Unexpected Haiku reasoning override" if resolved.fetch("options").key?("reasoningEffort")
     end
-    profile = CAMPAIGN_PROFILES.values.find { |entry| entry["model"] == model }
-    if (contract = profile&.fetch("catalog_contract", nil))
+    if (contract = route_profile(model)["catalog_contract"])
       raise Invalid, "Model API adapter differs" unless resolved.dig("api", "npm") == contract.fetch("sdk") &&
         resolved.dig("api", "url") == contract.fetch("base_url")
       raise Invalid, "Model context limit differs" unless resolved.dig("limit", "context") == contract.fetch("context")

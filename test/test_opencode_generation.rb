@@ -567,6 +567,23 @@ class OpenCodeGenerationTest < Minitest::Test
     assert_controller_pilot_reuse("deepseek-v4.1-flash-oc-high")
   end
 
+  def test_flash_1214_keeps_the_same_native_adapter_and_budget_under_a_distinct_id
+    name = "deepseek-v4.1-flash-1214-oc-high"
+    current = OpenCodeHarness.live_profile(name)
+    old = OpenCodeHarness.campaign_profile("deepseek-v4.1-flash-oc-high")
+    assert_raises(OpenCodeHarness::Invalid) { OpenCodeHarness.live_profile("deepseek-v4.1-flash-oc-high") }
+    assert_equal old.slice("model", "reasoning_effort"), current.slice("model", "reasoning_effort")
+    refute_equal old.fetch("slug"), current.fetch("slug")
+    model = current.fetch("model")
+    assert_equal current, OpenCodeHarness.route_profile(model)
+    config = OpenCodeHarness.config(model: model, effort: "high")
+    assert_equal ["deepseek-v4.1-flash"], config.dig("provider", "opencode-go", "whitelist")
+    assert_equal({ "options" => { "reasoningEffort" => "high" } },
+      config.dig("provider", "opencode-go", "models", "deepseek-v4.1-flash"))
+    assert_equal 384_000, OpenCodeHarness.output_token_policy(model)["max_output_tokens"]
+    assert_controller_pilot_reuse(name)
+  end
+
   def test_go_credentials_are_isolated_and_no_openai_or_zen_fallback_is_accepted
     model = "opencode-go/deepseek-v4.1-flash"
     auth = File.join(@tmp, "go-auth.json")

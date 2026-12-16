@@ -12,24 +12,31 @@ module OpenCodeGo
   module_function
 
   def check(auth_file:, model:, requester: nil, now: Time.now)
-    profile = OpenCodeHarness::CAMPAIGN_PROFILES.values.find { |entry| entry["model"] == model && entry["access"] == "opencode-go" }
-    raise Invalid, "Unapproved Go model" unless profile
+    profile = OpenCodeHarness.route_profile(model)
+    raise Invalid, "Unapproved Go model" unless profile["access"] == "opencode-go"
     auth = OpenCodeHarness.credential(auth_file, model: model)
     requester ||= ->(path) { request(path, auth.fetch("opencode-go").fetch("key")) }
     data = requester.call("/zen/go/v1/usage")
     models = requester.call("/inference/go/v1/models").fetch("data")
     model_id = model.split("/", 2).last
-    published = models.find { |entry| entry["id"] == model_id }
-    raise Invalid, "Requested Go model is no longer available: #{model_id}" unless published
+    matches = models.select { |entry| entry["id"] == model_id }
+    raise Invalid, "Missing or ambiguous Go model: #{model_id}" unless matches.one?
+    published = matches.first
     verify_catalog!(published, profile)
     windows = validate_usage(data.fetch("usage"))
     free = profile.fetch("free_only")
     raise Invalid, "Free-only route changed" if free && !model_id.end_with?("-free")
     blocked = free ? [] : windows.select { |_, value| value.fetch("status") != "ok" || value.fetch("percent") >= MAX_WINDOW_PERCENT }.keys
     resume = blocked.map { |name| Time.iso8601(windows.fetch(name).fetch("resetsAt")) }.max
-    { "checked_at" => now.utc.iso8601, "model" => model, "free_only" => free,
+    report = { "checked_at" => now.utc.iso8601, "model" => model, "free_only" => free,
       "available" => true, "usage" => windows, "maximum_window_percent" => MAX_WINDOW_PERCENT,
       "blocked_windows" => blocked, "allowed" => blocked.empty?, "resume_not_before" => resume && (resume + 60).utc.iso8601 }
+    # A stable alias and the pinned client's bundled display metadata do not
+    # identify a release. Retain the checked public mapping at admission time.
+    if profile["catalog_contract"]
+      report["catalog"] = published.slice("id", "canonical_id", "release_date", "recommended_api", "limit")
+    end
+    report
   rescue KeyError, JSON::ParserError, ArgumentError, TypeError => e
     raise Invalid, "Invalid Go access response: #{e.message}"
   end
@@ -37,12 +44,16 @@ module OpenCodeGo
   def verify_catalog!(published, profile)
     contract = profile["catalog_contract"]
     return unless contract
+    api = contract.fetch("recommended_api")
     raise Invalid, "Published model identity or API changed" unless published["canonical_id"] == contract.fetch("canonical_id") &&
-      published["recommended_api"] == contract.fetch("recommended_api") &&
-      published.dig("api", "responses", "base_url") == contract.fetch("base_url") &&
-      published.dig("api", "responses", "sdk", "aisdk") == contract.fetch("sdk")
+      published["recommended_api"] == api && published.dig("api", api, "base_url") == contract.fetch("base_url") &&
+      published.dig("api", api, "sdk", "aisdk") == contract.fetch("sdk")
+    if contract["release_date"]
+      raise Invalid, "Published release changed" unless published["release_date"] == contract.fetch("release_date")
+      raise Invalid, "Tool calling unavailable" unless published.dig("capabilities", "tools", "supported") == true
+    end
     raise Invalid, "Published model limits changed" unless published["limit"] == contract.slice("context", "output")
-    raise Invalid, "Published medium reasoning is unavailable" unless
+    raise Invalid, "Published reasoning effort is unavailable" unless
       published.dig("capabilities", "reasoning", "effort")&.include?(profile.fetch("reasoning_effort"))
     if profile.fetch("free_only")
       prices = [published.dig("cost", "text", "input", "price"), published.dig("cost", "text", "output", "price"),

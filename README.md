@@ -140,9 +140,9 @@ is checked before inference. `tools/check_codex_filesystem.rb PINNED_EXECUTABLE`
 the same CLI, visibility, MPI/OpenMP, CUDA and cleanup properties without inference.
 The Terra 6.1 profile is `gpt-6.1-terra-medium`, explicitly selecting
 `gpt-6.1-terra` with `medium` effort and the unchanged production task budget.
-The GPT-6.2 medium profiles are `gpt-6.2-astra-medium` and
-`gpt-6.2-sol-medium`, explicitly selecting their corresponding native models.
-Both retain the existing single-agent restrictions and production task budget.
+The `gpt-6.2-astra-medium`, `gpt-6.2-sol-medium` and `gpt-6.3-astra-medium`
+profiles explicitly select their corresponding native models at `medium`
+effort, with the same single-agent restrictions and production task budget.
 
 After each harness invocation, the supervisor verifies that the reserved evaluation
 account has no processes left. Any survivors are sent SIGKILL as that account,

@@ -27,6 +27,17 @@ class FullArrayAdaptersTest < Minitest::Test
     assert_raises(RuntimeError) { ADAPTER.entries(binding('unknown'), ADAPTER::CANONICAL.keys, args: []) }
   end
 
+  def test_range_helper_accepts_only_the_reviewed_double_span
+    helper = 'e19a9c615365d0a3c67e980a3b2bfe2d21c3a3ecd806a47e55441a86758130ad'
+    symbol = '_Z19print_results_rangeISt4spanIKdLm18446744073709551615EEEvRKT_PKc'
+    entry = ADAPTER.entries(binding(helper), [symbol], args: []).fetch(0)
+    assert_equal ['span_reference', 'f64le', 8], entry.values_at('abi', 'dtype', 'width')
+    [symbol.sub('IKd', 'IKf'), symbol + '.isra.0', ADAPTER::CANONICAL.keys.first].each do |other|
+      assert_raises(RuntimeError) { ADAPTER.entries(binding(helper), [other], args: []) }
+    end
+    assert_raises(RuntimeError) { ADAPTER.entries(binding(ADAPTER::CANONICAL_HELPER), [symbol], args: []) }
+  end
+
   def test_binary_specific_offsets_require_exact_binary_and_helper
     binary, spec = ADAPTER::BINARIES.first
     result = ADAPTER.entries(binding(ADAPTER::CANONICAL_HELPER, binary), ['main'], args: [])

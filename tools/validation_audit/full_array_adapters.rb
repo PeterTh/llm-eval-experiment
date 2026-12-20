@@ -26,6 +26,9 @@ module ValidationAudit
         '_Z13print_resultsIdEvSt4spanIKT_Lm18446744073709551615EEPKc' => 'span_value' },
       '3082da0cb830c94bd4576d86bf84504517d5ad3cd91769ca24e13a7536ccee31' => {
         '_Z13print_resultsISt4spanIKdLm18446744073709551615EEEvRKT_PKc' => 'span_reference' },
+      # Stencil3D's range wrapper takes the same dynamic span by const reference.
+      'e19a9c615365d0a3c67e980a3b2bfe2d21c3a3ecd806a47e55441a86758130ad' => {
+        '_Z19print_results_rangeISt4spanIKdLm18446744073709551615EEEvRKT_PKc' => 'span_reference' },
       '851d66416ad9bc180c8b7e182f86e20ea042ad59bb4a94d4e99b6dbb4b256bb8' => {
         '_Z13print_resultsIdEvRKSt6vectorIT_SaIS1_EEPKc' => 'vector' },
       'ad23508512c2dfa8215a515462b259c9b2bd695b00e101cd5a62a44e4cbb9d4e' => {

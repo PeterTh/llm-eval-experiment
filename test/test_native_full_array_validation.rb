@@ -231,6 +231,22 @@ class NativeFullArrayValidationTest < Minitest::Test
     assert Native.compatible_methods?(Native.methods, binary_sha256: binary)
   end
 
+  def test_span_adapter_reuses_only_known_receipts_for_unaffected_programs
+    old = Native::PRE_ASTRA_RANGE_METHOD
+    binary = '8c04e2ab888d1ce3538eed0f1d3697c4156d6525645d23221077a27556149080'
+    helper = 'e19a9c615365d0a3c67e980a3b2bfe2d21c3a3ecd806a47e55441a86758130ad'
+    assert Native.compatible_methods?(old, binary_sha256: 'unaffected',
+      helper_sha256: ValidationAudit::FullArrayAdapters::CANONICAL_HELPER)
+    old.each_key do |name|
+      refute Native.compatible_methods?(old.merge(name => 'changed'), binary_sha256: 'unaffected')
+    end
+    [old, Native::PRE_EMBER_CORRECTED_CHOLESKY_METHOD, Native::PRE_STREAMED_OPTIONS_METHOD].each do |method|
+      refute Native.compatible_methods?(method, binary_sha256: binary)
+      refute Native.compatible_methods?(method, binary_sha256: 'rebuilt', helper_sha256: helper)
+    end
+    assert Native.compatible_methods?(Native.methods, binary_sha256: binary, helper_sha256: helper)
+  end
+
   def test_corrected_ember_adapter_preserves_original_and_unaffected_observations
     old = Native::PRE_EMBER_CORRECTED_CHOLESKY_METHOD
     %w[unaffected a261b7a2ef267cd574a344ca666c78ed391103d852318a2105bd6b8cd628a074

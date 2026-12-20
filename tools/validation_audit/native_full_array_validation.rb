@@ -55,6 +55,10 @@ module ValidationAudit
       'full_array_observer.py' => '8dae279a4282d7856779d04db13a39822997850f6c451af145e2fafceabefdc6',
       'full_array_adapters.rb' => 'eedfbe69c9f0c17c3e3465b23d72e6549df22950703736012f2eb95a624be901'
     ).freeze
+    PRE_ASTRA_RANGE_METHOD = PRE_EMBER_CORRECTED_CHOLESKY_METHOD.merge(
+      'native_full_array_validation.rb' => 'dc0f2f3eaa022d5b5c8447c2e43edc042472213d8ea21dd2bc5f433a020d305b',
+      'full_array_adapters.rb' => '4d8992a1495e15dfb051eb12754e6eb9047dedfa02adeebba514bf336efd0cb1'
+    ).freeze
     module_function
 
     def definition(benchmark)
@@ -70,8 +74,12 @@ module ValidationAudit
       METHOD_NAMES.to_h { |name| [name, ValidationAudit.sha(File.join(__dir__, name))] }
     end
 
-    def compatible_methods?(recorded, binary_sha256:)
+    def compatible_methods?(recorded, binary_sha256:, helper_sha256: nil)
       return true if recorded == methods
+      # The span adapter follows the helper across rebuilds, not just the pilot ELF.
+      return false if binary_sha256 == '8c04e2ab888d1ce3538eed0f1d3697c4156d6525645d23221077a27556149080' ||
+        helper_sha256 == 'e19a9c615365d0a3c67e980a3b2bfe2d21c3a3ecd806a47e55441a86758130ad'
+      return true if recorded == PRE_ASTRA_RANGE_METHOD
       return false if binary_sha256 == '8825960477b990be9216e39a7befb1daeb09f480d0dbd173ebeb4289f2320b2f'
       return true if recorded == PRE_EMBER_CORRECTED_CHOLESKY_METHOD
       return false if binary_sha256 == 'a261b7a2ef267cd574a344ca666c78ed391103d852318a2105bd6b8cd628a074'
@@ -161,7 +169,8 @@ module ValidationAudit
       checked_files(directory, receipt)
       actual = ValidationAudit.read(File.join(directory, 'actual.json'))
       bound = actual.fetch('binding')
-      compatible_methods?(receipt.fetch('method_sha256'), binary_sha256: bound.fetch('binary_sha256')) &&
+      compatible_methods?(receipt.fetch('method_sha256'), binary_sha256: bound.fetch('binary_sha256'),
+        helper_sha256: bound.dig('source_files', 'common/results_output.hpp', 'sha256')) &&
         bound.fetch('id') == id && bound.fetch('binary_sha256') == ValidationAudit.sha(File.join(output_dir, LocalEvaluation.executable_name(benchmark))) &&
         bound.fetch('source_files') == source_files(File.join(output_dir, 'source'))
     rescue StandardError
